@@ -25,6 +25,8 @@ $toc = Get-Content -Raw WeaponSwap.toc
 $bumped = $toc -replace '(?m)^## Version: .*$', "## Version: $Version"
 if ($bumped -ceq $toc) { throw "WeaponSwap.toc already says $Version" }
 Set-Content WeaponSwap.toc $bumped -NoNewline
+# The TOCs for the other clients carry the same version.
+Get-ChildItem WeaponSwap_*.toc | ForEach-Object { (Get-Content -Raw $_) -replace '(?m)^## Version: .*$', "## Version: $Version" | Set-Content $_ -NoNewline }
 git commit -q -am "Release $Version"; Assert-Ok 'commit'
 git tag "v$Version"; Assert-Ok 'tag'
 git push -q origin main --tags; Assert-Ok 'push'
@@ -48,5 +50,5 @@ $upload = Invoke-RestMethod -Method Post -Headers $headers `
 # Wago pulls releases from GitHub (project aNergB62); the WowUp Hub installs the zip attached to it.
 gh release create "v$Version" $zip --title "WeaponSwap $Version" --notes-file $Changelog; Assert-Ok 'gh release'
 
-Copy-Item WeaponSwap.lua, WeaponSwap.toc $AddOns
+Copy-Item WeaponSwap.lua, WeaponSwap*.toc $AddOns
 "v$Version released and copied to $AddOns"
