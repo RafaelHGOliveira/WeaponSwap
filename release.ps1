@@ -2,10 +2,10 @@
 # copy into the game. Usage: pwsh -File release.ps1 1.3.2 path\to\changelog.md
 param(
   [Parameter(Mandatory)][ValidatePattern('^\d+\.\d+\.\d+$')][string]$Version,
-  [Parameter(Mandatory)][string]$Changelog
+  [Parameter(Mandatory)][string]$Changelog,
+  [switch]$DryRun
 )
 $ErrorActionPreference = 'Stop'
-Set-Location $PSScriptRoot
 
 $ProjectId = 1809071
 $GameVersion = 17053 # WoW Forever 1.60.1 on CurseForge
@@ -14,10 +14,35 @@ $AddOns = 'C:\Program Files (x86)\World of Warcraft\_forever_\Interface\AddOns\W
 
 function Assert-Ok($what) { if ($LASTEXITCODE -ne 0) { throw "$what failed (exit $LASTEXITCODE)" } }
 
-$notes = Get-Content -Raw $Changelog
+if (-not [IO.Path]::IsPathRooted($Changelog)) { $Changelog = Join-Path $PSScriptRoot $Changelog }
+$notes = Get-Content -Raw -LiteralPath $Changelog
+$tag = "v$Version"
+$zip = Join-Path ([IO.Path]::GetTempPath()) "WeaponSwap-$Version.zip"
+$metadata = @{
+  changelog     = $notes
+  changelogType = 'markdown'
+  displayName   = "WeaponSwap $Version"
+  gameVersions  = @($GameVersion)
+  releaseType   = 'release'
+}
+$ghArgs = @('release', 'create', $tag, $zip, '--title', $metadata.displayName, '--notes-file', $Changelog)
+if ($DryRun) {
+  [ordered]@{
+    curseForgeProject = $ProjectId
+    curseForgeMetadata = $metadata
+    githubArguments = $ghArgs
+  } | ConvertTo-Json -Depth 4
+  return
+}
+
+Set-Location $PSScriptRoot
 if (git status --porcelain) { throw 'working tree is not clean: commit or stash first' }
 if ((git branch --show-current) -ne 'main') { throw 'not on main' }
-if (git tag --list "v$Version") { throw "tag v$Version already exists" }
+if (git tag --list $tag) { throw "tag $tag already exists" }
+
+gh auth status --active --hostname github.com *> $null; Assert-Ok 'GitHub authentication'
+$token = (Get-Content -Raw $TokenFile).Trim()
+if (-not $token) { throw 'CurseForge token is empty' }
 
 uv run -q tests/test_macros.py; Assert-Ok 'tests'
 
@@ -26,27 +51,18 @@ $bumped = $toc -replace '(?m)^## Version: .*$', "## Version: $Version"
 if ($bumped -ceq $toc) { throw "WeaponSwap.toc already says $Version" }
 Set-Content WeaponSwap.toc $bumped -NoNewline
 git commit -q -am "Release $Version"; Assert-Ok 'commit'
-git tag "v$Version"; Assert-Ok 'tag'
-git push -q origin main --tags; Assert-Ok 'push'
+git archive --format=zip --prefix=WeaponSwap/ -o $zip HEAD; Assert-Ok 'archive'
+git tag $tag; Assert-Ok 'tag'
+git push -q --atomic origin main "refs/tags/$tag"; Assert-Ok 'push'
 
-$zip = Join-Path ([IO.Path]::GetTempPath()) "WeaponSwap-$Version.zip"
-git archive --format=zip --prefix=WeaponSwap/ -o $zip "v$Version"; Assert-Ok 'archive'
-
-$metadata = @{
-  changelog     = $notes
-  changelogType = 'markdown'
-  displayName   = "WeaponSwap $Version"
-  gameVersions  = @($GameVersion)
-  releaseType   = 'release'
-} | ConvertTo-Json -Compress
-$headers = @{ 'X-Api-Token' = (Get-Content -Raw $TokenFile).Trim() }
+$headers = @{ 'X-Api-Token' = $token }
 $upload = Invoke-RestMethod -Method Post -Headers $headers `
   -Uri "https://wow.curseforge.com/api/projects/$ProjectId/upload-file" `
-  -Form @{ metadata = $metadata; file = Get-Item $zip }
+  -Form @{ metadata = ($metadata | ConvertTo-Json -Compress); file = Get-Item $zip }
 "CurseForge file $($upload.id)"
 
 # Wago pulls releases from GitHub (project aNergB62); the WowUp Hub installs the zip attached to it.
-gh release create "v$Version" $zip --title "WeaponSwap $Version" --notes-file $Changelog; Assert-Ok 'gh release'
+gh @ghArgs; Assert-Ok "GitHub release after CurseForge file $($upload.id)"
 
 Copy-Item WeaponSwap.lua, WeaponSwap.toc $AddOns
 "v$Version released and copied to $AddOns"
