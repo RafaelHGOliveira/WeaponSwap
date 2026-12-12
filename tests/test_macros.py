@@ -20,6 +20,11 @@ except ImportError:
     import lupa as L
 
 DAGGER, SWORD = 100, 200
+SPELL_NAMES = {
+    53: "Backstab", 703: "Garrote", 921: "Pick Pocket", 1752: "Sinister Strike",
+    5171: "Slice and Dice", 8676: "Ambush", 14251: "Riposte",
+    14278: "Ghostly Strike", 16511: "Hemorrhage",
+}
 STUBS = r"""
 format, tinsert, tremove, strmatch = string.format, table.insert, table.remove, string.match
 date = os.date
@@ -45,6 +50,10 @@ C_Container = {
 }
 C_Item = {
   GetItemInfo = function(id) return state.names[id] end,
+  GetItemSubClassInfo = function(classID, subclassID)
+    assert(classID == 2 and subclassID == 15)
+    return daggerType
+  end,
   GetItemIconByID = function(id) return "icon" .. id end,
   EquipItemByName = function() end,
   GetItemInfoInstant = function(id)
@@ -52,22 +61,37 @@ C_Item = {
     if t then return id, nil, nil, t[1], nil, 2, t[2] end
   end,
 }
-C_Spell = { GetSpellInfo = function(id) return { name = "spell" .. id } end }
-function GetMacroIndexByName(name) return 1 end
+C_Spell = { GetSpellName = function(id) return spellNames[id] end }
+C_SpellBook = { IsSpellKnown = function(id) return state.known and state.known[id] end }
+daggerType = "Daggers"
+function GetMacroIndexByName(name) return state.create and 0 or 1 end
 function GetMacroInfo(i) return nil, nil, nil end
 edited = {}
 function EditMacro(i, name, icon, body) edited[name] = body end
-function CreateMacro() return 1 end
+function CreateMacro(name, icon, body, perCharacter)
+  assert(perCharacter)
+  edited[name] = body
+  return 1
+end
 function hooksecurefunc() end
 SlashCmdList = {}
 UISpecialFrames = {}
-DEFAULT_CHAT_FRAME = { AddMessage = function(_, m) end }
+chat = {}
+DEFAULT_CHAT_FRAME = { AddMessage = function(_, m) tinsert(chat, m) end }
 handlers = {}
 local function stubFrame()
-  local f = {}
+  local f, scripts = {}, {}
   setmetatable(f, { __index = function(t, k)
     if k == "SetScript" then
-      return function(self, what, fn) if what == "OnEvent" then tinsert(handlers, fn) end end
+      return function(self, what, fn)
+        scripts[what] = fn
+        if what == "OnEvent" then tinsert(handlers, fn) end
+        if what == "OnClick" and self.text == "Create / update" then createMacrosClick = fn end
+      end
+    elseif k == "GetScript" then
+      return function(_, what) return scripts[what] end
+    elseif k == "SetText" then
+      return function(self, value) self.text = value end
     end
     return function() return stubFrame() end
   end })
@@ -78,6 +102,7 @@ function CreateFrame() return stubFrame() end
 
 lua = L.LuaRuntime(unpack_returned_tuples=True)
 lua.execute(STUBS)
+lua.globals().spellNames = lua.table_from(SPELL_NAMES)
 lua.execute(ADDON.read_text(encoding="utf-8"))
 g = lua.globals()
 on_event = g.handlers[2]  # 1 = energy glow, 2 = main events, 3 = debug
@@ -99,9 +124,9 @@ def run(title, bags, inv, names=True, opts=()):
     for name in sorted(g.edited):
         body = g.edited[name]
         if VERBOSE:
-            print(f"-- {name} ({len(body)} chars)")
+            print(f"-- {name} ({len(body.encode('utf-8'))} bytes)")
             print(body)
-        assert len(body) <= 255, name
+        assert len(body.encode("utf-8")) <= 255, name
         assert "%s" not in body, name
     return {n: g.edited[n] for n in g.edited}
 
@@ -178,6 +203,63 @@ assert hh["WS Hemorrhage"] == "#showtooltip Hemorrhage\n/equipslot 16 Edward's K
 hn = run("hemoDagger, nothing in bags", {}, {16: SWORD}, opts=("hemoDagger",))
 assert hn["WS Hemorrhage"] == "#showtooltip Hemorrhage\n/ws dagger\n/cast Hemorrhage"
 
+# The same templates keep their order when all spell operands come from the client.
+g.spellNames = lua.table_from({
+    53: "Удар в спину", 703: "Гаррота", 921: "Обшаривание карманов",
+    1752: "Коварный удар", 5171: "Мясорубка", 8676: "Внезапный удар",
+    14251: "Ответный удар", 14278: "Призрачный удар", 16511: "Кровоизлияние",
+})
+g.daggerType = "Кинжалы"
+ru = run("localized spell names", {"0 7": DAGGER}, {16: SWORD},
+         opts=("pickPocket", "riposte", "startAttack", "hemoDagger"))
+assert ru["WS Ambush"].endswith("/cast [nocombat] Обшаривание карманов\n/cast Внезапный удар")
+assert ru["WS Garrote"].startswith("#showtooltip Гаррота\n/cast [nocombat] Обшаривание карманов\n/cast Гаррота\n")
+assert ru["WS Backstab"].endswith("/startattack [nostealth]\n/cast [stealth] Внезапный удар; Удар в спину")
+assert ru["WS Sinister"].startswith("#showtooltip Коварный удар\n/startattack\n/cast Ответный удар\n/cast Коварный удар\n")
+assert ru["WS Hemorrhage"].endswith("/startattack\n/cast Ответный удар\n/cast Кровоизлияние")
+assert ru["WS Slice"].startswith("#showtooltip Мясорубка\n/cast Мясорубка\n")
+assert "/castsequence [nostealth] reset=7 Призрачный удар, Внезапный удар\n" in ru["WS Ghostly"]
+assert "[noequipped:Кинжалы] 16 0 7" in ru["WS Ambush"]
+assert "[equipped:Кинжалы] 16 0 7" in ru["WS Sinister"]
+assert all("Daggers" not in body for body in ru.values())
+g.spellNames[8676] = None
+g.edited = lua.table()
+on_event(None, "PLAYER_ENTERING_WORLD")
+assert not any(n in g.edited for n in ("WS Ambush", "WS Backstab", "WS Ghostly"))
+assert g.edited["WS Garrote"] == ru["WS Garrote"]
+g.spellNames = lua.table_from(SPELL_NAMES)
+g.daggerType = "Daggers"
+on_event(None, "SPELLS_CHANGED")
+assert g.edited["WS Ambush"].endswith("/cast [nocombat] Pick Pocket\n/cast Ambush")
+
+# In hand mode, the limit depends on the actual UTF-8 item name.
+run("prepare for byte-limit test", {}, {16: DAGGER, 17: SWORD})
+remaining = 255 - len("/equipslot 16 ")
+sword = "Я" * (remaining // 2) + "x" * (remaining % 2)
+g.state.names[SWORD] = sword
+g.edited = lua.table()
+on_event(None, "BAG_UPDATE_DELAYED")
+assert g.edited["WS Sword"] == "/equipslot 16 " + sword
+assert len(g.edited["WS Sword"].encode("utf-8")) == 255
+g.state.names[SWORD] = sword + "x"
+g.edited, g.chat = lua.table(), lua.table()
+on_event(None, "BAG_UPDATE_DELAYED")
+on_event(None, "BAG_UPDATE_DELAYED")
+assert "WS Sword" not in g.edited and "WS Backstab" in g.edited
+assert sum("WS Sword: macro uses 256 bytes" in m for m in g.chat.values()) == 1
+g.SlashCmdList.WEAPONSWAP("")
+g.state.create = True
+g.edited, g.chat = lua.table(), lua.table()
+g.createMacrosClick()
+assert "WS Sword" not in g.edited and "WS Backstab" in g.edited
+assert any("WS Sword: macro uses 256 bytes" in m for m in g.chat.values())
+assert not any("macros ready" in m for m in g.chat.values())
+g.state.create = False
+g.daggerType = None
+assert run("bag mode without a subclass name", {"0 7": DAGGER}, {16: SWORD}) == {}
+assert "WS Sword" in run("hand mode does not need a subclass name", {}, {16: DAGGER, 17: SWORD})
+g.daggerType = "Daggers"
+
 # adoptSword: a one-hand non-dagger weapon equipped by hand becomes the sword.
 NEW, AXE2H, DAGGER2 = 300, 301, 302
 g.state.instant = lua.table_from({NEW: lua.table_from(["INVTYPE_WEAPONMAINHAND", 7]),
@@ -227,10 +309,64 @@ picked = list(g.state.picked.values())
 
 assert picked == ["bag 1 3", "inv 16"]
 
+# Neither the opener IDs nor the swap depend on a spell name being available.
+g.WeaponSwapDB.swordAfterOpener = True
+for spell_id in (53, 25300, 8676, 11269, 1833, 703, 11290):
+    g.state.picked = lua.table()
+    on_event(None, "UNIT_SPELLCAST_SUCCEEDED", "player", "cast", spell_id)
+    assert list(g.state.picked.values()) == ["bag 1 3", "inv 16"], spell_id
+g.state.picked = lua.table()
+on_event(None, "UNIT_SPELLCAST_SUCCEEDED", "player", "cast", 1752)
+on_event(None, "UNIT_SPELLCAST_SUCCEEDED", "player", "cast", None)
+assert not list(g.state.picked.values())
+g.state.combat = True
+on_event(None, "UNIT_SPELLCAST_SUCCEEDED", "player", "cast", 11269)
+assert not list(g.state.picked.values())
+g.state.combat = False
+
+# The energy glow queries the newest learned rank and refreshes when it changes.
+lua.execute(r"""
+C_Spell.GetSpellPowerCost = function(id)
+  state.costID = id
+  return { { type = 3, cost = 60 } }
+end
+ActionButton1 = { action = 1, icon = {}, GetFrameLevel = function() return 1 end }
+function GetActionInfo() return "macro" end
+function GetActionText() return state.actionText end
+function UnitPower() return 60 end
+local CreateStubFrame = CreateFrame
+function CreateFrame(kind, ...)
+  local frame = CreateStubFrame(kind, ...)
+  if kind == "StatusBar" then
+    state.glow = frame
+    function frame:SetMinMaxValues(low, high) self.cost = high end
+    function frame:Show() self.shown = true end
+    function frame:Hide() self.shown = false end
+  end
+  return frame
+end
+""")
+g.state.actionText = "WS Backstab"
+g.state.inv = lua.table_from({16: SWORD})
+g.state.known = lua.table_from({53: True, 11281: True})
+g.handlers[1](None, "PLAYER_LOGIN")
+assert g.state.costID == 11281 and g.state.glow.shown and g.state.glow.cost == 60
+g.state.known[25300] = True
+g.handlers[1](None, "SPELLS_CHANGED")
+assert g.state.costID == 25300
+g.state.actionText = "WS Ambush"
+g.state.known[11269] = True
+g.handlers[1](None, "UPDATE_STEALTH")
+assert g.state.costID == 11269 and not g.state.glow.shown
+g.state.stealth = True
+g.handlers[1](None, "UPDATE_STEALTH")
+assert g.state.glow.shown
+
 # Classic Era (1.15.x): Ghostly Strike does not open Ambush there, so no WS Ghostly.
 era = L.LuaRuntime(unpack_returned_tuples=True)
 era.execute("INTERFACE = 11509")
 era.execute(STUBS)
+era.globals().spellNames = era.table_from(SPELL_NAMES)
 era.execute(ADDON.read_text(encoding="utf-8"))
 eg = era.globals()
 eg.handlers[2](None, "ADDON_LOADED", "WeaponSwap")
