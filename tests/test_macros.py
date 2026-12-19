@@ -20,7 +20,7 @@ try:
 except ImportError:
     import lupa as L
 
-DAGGER, SWORD = 100, 200
+DAGGER, SWORD, OTHER_DAGGER = 100, 200, 101
 SPELL_NAMES = {
     53: "Backstab", 703: "Garrote", 921: "Pick Pocket", 1752: "Sinister Strike",
     5171: "Slice and Dice", 8676: "Ambush", 14251: "Riposte",
@@ -119,7 +119,7 @@ def run(title, bags, inv, names=True, opts=()):
     for k in ("pickPocket", "startAttack", "ghostlyAlone", "ghostlyGarrote", "riposte", "hemoDagger"):
         g.WeaponSwapDB[k] = True if k in opts else None
     g.edited = lua.table()
-    on_event(None, "BAG_UPDATE_DELAYED")
+    on_event(None, "SPELLS_CHANGED")
     if VERBOSE:
         print("=" * 8, title)
     for name in sorted(g.edited):
@@ -133,20 +133,20 @@ def run(title, bags, inv, names=True, opts=()):
 
 
 bag_sword = run("bag mode: sword MH, dagger in bag 0 7", {"0 7": DAGGER}, {16: SWORD, 17: SWORD})
-assert all("16 0 7" in b for b in bag_sword.values())
-assert "[noequipped:Daggers] 16 0 7" in bag_sword["WS Ambush"]
-assert bag_sword["WS Garrote"] == "#showtooltip Garrote\n/cast Garrote\n/equipslot [equipped:Daggers] 16 0 7"
+assert all("/equipslot 16 item:" in b for b in bag_sword.values())
+assert "16 item:100" in bag_sword["WS Ambush"]
+assert bag_sword["WS Garrote"] == "#showtooltip Garrote\n/cast Garrote\n/equipslot 16 item:200"
 
 two = run("bag mode: dagger MH, sword OH, spare sword in bag 1 3", {"1 3": SWORD}, {16: DAGGER, 17: SWORD})
-assert all("16 1 3" in b for b in two.values())
+assert two == bag_sword
 
 hand = run("hand mode: sword MH, dagger OH", {}, {16: SWORD, 17: DAGGER}, opts=("pickPocket", "startAttack"))
-assert hand["WS Ambush"] == "#showtooltip Ambush\n/equipslot 16 Edward's Knife\n/cast [nocombat] Pick Pocket\n/cast Ambush"
-assert hand["WS Sword"] == "/equipslot 16 Vileblood Scimitar of the 100% Monkey"
-assert hand["WS Garrote"] == "#showtooltip Garrote\n/cast [nocombat] Pick Pocket\n/cast Garrote\n/equipslot 16 Vileblood Scimitar of the 100% Monkey"
-assert hand["WS Sinister"].endswith("/equipslot 16 Vileblood Scimitar of the 100% Monkey")
+assert hand["WS Ambush"] == "#showtooltip Ambush\n/equipslot 16 item:100\n/cast [nocombat] Pick Pocket\n/cast Ambush"
+assert hand["WS Sword"] == "/equipslot 16 item:200"
+assert hand["WS Garrote"] == "#showtooltip Garrote\n/cast [nocombat] Pick Pocket\n/cast Garrote\n/equipslot 16 item:200"
+assert hand["WS Sinister"].endswith("/equipslot 16 item:200")
 assert "/startattack\n/cast Sinister Strike" in hand["WS Sinister"]
-assert "/equipslot 16 Edward's Knife\n/startattack [nostealth]\n/cast [stealth] Ambush; Backstab" in hand["WS Backstab"]
+assert "/equipslot 16 item:100\n/startattack [nostealth]\n/cast [stealth] Ambush; Backstab" in hand["WS Backstab"]
 assert hand["WS Ghostly"].startswith("#showtooltip\n/startattack [nostealth]\n/cast [stealth] Ambush\n/castsequence")
 assert "/startattack" not in hand["WS Slice"]
 assert "/startattack" not in bag_sword["WS Backstab"]
@@ -155,30 +155,30 @@ assert not any("equipped:Daggers" in b for b in hand.values())
 hand2 = run("hand mode after a swap: dagger MH, sword OH (same bodies)", {}, {16: DAGGER, 17: SWORD}, opts=("pickPocket", "startAttack"))
 assert hand2 == hand
 
-noname = run("hand mode, names not loaded: /ws fallback", {}, {16: SWORD, 17: DAGGER}, names=False)
-assert "/ws dagger" in noname["WS Ambush"] and "/ws sword" in noname["WS Sword"]
-g.state.names = lua.table_from({DAGGER: "Edward's Knife", SWORD: "Vileblood Scimitar of the 100% Monkey"})
-g.edited = lua.table()
-on_event(None, "GET_ITEM_INFO_RECEIVED", 999)
-assert len(list(g.edited)) == 0, "unrelated item must not rewrite"
-on_event(None, "GET_ITEM_INFO_RECEIVED", DAGGER)
-assert g.edited["WS Ambush"].startswith("#showtooltip Ambush\n/equipslot 16 Edward's Knife")
-
-
-none = run("nothing in bags, dagger not equipped: /ws fallback", {}, {16: SWORD})
-assert "/ws dagger" in none["WS Ambush"]
+noname = run("no cached item names", {}, {16: SWORD, 17: DAGGER}, names=False)
+assert noname == bag_sword
+off_hand = run("off-hand dagger with a distinct configured dagger in a moved bag slot",
+               {"3 9": DAGGER}, {16: SWORD, 17: OTHER_DAGGER})
+assert off_hand == bag_sword
+assert all("equipped:" not in body for body in off_hand.values())
+none = run("saved dagger temporarily unavailable", {}, {16: SWORD})
+assert none == bag_sword
+g.WeaponSwapDB.dagger = None
+missing = run("dagger not configured", {}, {16: SWORD})
+assert "/ws dagger" in missing["WS Ambush"]
+g.WeaponSwapDB.dagger = DAGGER
 
 # Defaults are the 1.3.1 bodies: the new options are off until ticked.
-assert bag_sword["WS Backstab"] == "#showtooltip\n/equipslot [noequipped:Daggers] 16 0 7\n/cast [stealth] Ambush; Backstab"
-assert bag_sword["WS Ghostly"] == "#showtooltip\n/cast [stealth] Ambush\n/castsequence [nostealth] reset=7 Ghostly Strike, Ambush\n/equipslot [noequipped:Daggers] 16 0 7"
-assert hand["WS Backstab"] == "#showtooltip\n/equipslot 16 Edward's Knife\n/startattack [nostealth]\n/cast [stealth] Ambush; Backstab"
-assert none["WS Backstab"] == "#showtooltip\n/ws dagger\n/cast [stealth] Ambush; Backstab"
+assert bag_sword["WS Backstab"] == "#showtooltip\n/equipslot 16 item:100\n/cast [stealth] Ambush; Backstab"
+assert bag_sword["WS Ghostly"] == "#showtooltip\n/cast [stealth] Ambush\n/castsequence [nostealth] reset=7 Ghostly Strike, Ambush\n/equipslot 16 item:100"
+assert hand["WS Backstab"] == "#showtooltip\n/equipslot 16 item:100\n/startattack [nostealth]\n/cast [stealth] Ambush; Backstab"
+assert missing["WS Backstab"] == "#showtooltip\n/ws dagger\n/cast [stealth] Ambush; Backstab"
 
 # ghostlyAlone: the 1553d96 body, Ghostly Strike alone and the sword back.
 gh = run("ghostlyAlone, bag mode", {"0 7": DAGGER}, {16: SWORD, 17: SWORD}, opts=("ghostlyAlone", "startAttack"))
-assert gh["WS Ghostly"] == "#showtooltip Ghostly Strike\n/startattack\n/cast Ghostly Strike\n/equipslot [equipped:Daggers] 16 0 7"
+assert gh["WS Ghostly"] == "#showtooltip Ghostly Strike\n/startattack\n/cast Ghostly Strike\n/equipslot 16 item:200"
 ghh = run("ghostlyAlone, hand mode", {}, {16: SWORD, 17: DAGGER}, opts=("ghostlyAlone", "startAttack"))
-assert ghh["WS Ghostly"] == "#showtooltip Ghostly Strike\n/startattack\n/cast Ghostly Strike\n/equipslot 16 Vileblood Scimitar of the 100% Monkey"
+assert ghh["WS Ghostly"] == "#showtooltip Ghostly Strike\n/startattack\n/cast Ghostly Strike\n/equipslot 16 item:200"
 assert ghh["WS Backstab"] == hand["WS Backstab"], "ghostlyAlone leaves WS Backstab alone"
 
 # ghostlyGarrote: Ghostly Strike then Garrote, no swap, the same body in every weapon setup.
@@ -194,27 +194,27 @@ ggs = run("ghostlyGarrote + startAttack", {"0 7": DAGGER}, {16: SWORD, 17: SWORD
 assert ggs["WS Ghostly"] == "#showtooltip\n/startattack\n/castsequence reset=7 Ghostly Strike, Garrote"
 
 # riposte: Riposte before Sinister Strike and Hemorrhage, those two only; default bodies unchanged.
-assert bag_sword["WS Sinister"] == "#showtooltip Sinister Strike\n/cast Sinister Strike\n/equipslot [equipped:Daggers] 16 0 7"
+assert bag_sword["WS Sinister"] == "#showtooltip Sinister Strike\n/cast Sinister Strike\n/equipslot 16 item:200"
 rb = run("riposte, bag mode", {"0 7": DAGGER}, {16: SWORD, 17: SWORD}, opts=("riposte",))
-assert rb["WS Sinister"] == "#showtooltip Sinister Strike\n/cast Riposte\n/cast Sinister Strike\n/equipslot [equipped:Daggers] 16 0 7"
-assert rb["WS Hemorrhage"] == "#showtooltip Hemorrhage\n/cast Riposte\n/cast Hemorrhage\n/equipslot [equipped:Daggers] 16 0 7"
+assert rb["WS Sinister"] == "#showtooltip Sinister Strike\n/cast Riposte\n/cast Sinister Strike\n/equipslot 16 item:200"
+assert rb["WS Hemorrhage"] == "#showtooltip Hemorrhage\n/cast Riposte\n/cast Hemorrhage\n/equipslot 16 item:200"
 RIPOSTE_MACROS = ("WS Sinister", "WS Hemorrhage")
 assert {n: b for n, b in rb.items() if n not in RIPOSTE_MACROS} == {n: b for n, b in bag_sword.items() if n not in RIPOSTE_MACROS}
 rh = run("riposte + startAttack, hand mode", {}, {16: SWORD, 17: DAGGER}, opts=("riposte", "startAttack"))
-assert rh["WS Sinister"] == "#showtooltip Sinister Strike\n/startattack\n/cast Riposte\n/cast Sinister Strike\n/equipslot 16 Vileblood Scimitar of the 100% Monkey"
-assert rh["WS Hemorrhage"] == "#showtooltip Hemorrhage\n/startattack\n/cast Riposte\n/cast Hemorrhage\n/equipslot 16 Vileblood Scimitar of the 100% Monkey"
+assert rh["WS Sinister"] == "#showtooltip Sinister Strike\n/startattack\n/cast Riposte\n/cast Sinister Strike\n/equipslot 16 item:200"
+assert rh["WS Hemorrhage"] == "#showtooltip Hemorrhage\n/startattack\n/cast Riposte\n/cast Hemorrhage\n/equipslot 16 item:200"
 rd = run("riposte + hemoDagger, bag mode", {"0 7": DAGGER}, {16: SWORD, 17: SWORD}, opts=("riposte", "hemoDagger"))
-assert rd["WS Hemorrhage"] == "#showtooltip Hemorrhage\n/equipslot [noequipped:Daggers] 16 0 7\n/cast Riposte\n/cast Hemorrhage"
+assert rd["WS Hemorrhage"] == "#showtooltip Hemorrhage\n/equipslot 16 item:100\n/cast Riposte\n/cast Hemorrhage"
 
 # hemoDagger: the dagger goes in before Hemorrhage and stays; default body unchanged.
-assert bag_sword["WS Hemorrhage"] == "#showtooltip Hemorrhage\n/cast Hemorrhage\n/equipslot [equipped:Daggers] 16 0 7"
+assert bag_sword["WS Hemorrhage"] == "#showtooltip Hemorrhage\n/cast Hemorrhage\n/equipslot 16 item:200"
 hb = run("hemoDagger, bag mode", {"0 7": DAGGER}, {16: SWORD, 17: SWORD}, opts=("hemoDagger",))
-assert hb["WS Hemorrhage"] == "#showtooltip Hemorrhage\n/equipslot [noequipped:Daggers] 16 0 7\n/cast Hemorrhage"
+assert hb["WS Hemorrhage"] == "#showtooltip Hemorrhage\n/equipslot 16 item:100\n/cast Hemorrhage"
 assert {n: b for n, b in hb.items() if n != "WS Hemorrhage"} == {n: b for n, b in bag_sword.items() if n != "WS Hemorrhage"}
 hh = run("hemoDagger + startAttack, hand mode", {}, {16: SWORD, 17: DAGGER}, opts=("hemoDagger", "startAttack"))
-assert hh["WS Hemorrhage"] == "#showtooltip Hemorrhage\n/equipslot 16 Edward's Knife\n/startattack\n/cast Hemorrhage"
+assert hh["WS Hemorrhage"] == "#showtooltip Hemorrhage\n/equipslot 16 item:100\n/startattack\n/cast Hemorrhage"
 hn = run("hemoDagger, nothing in bags", {}, {16: SWORD}, opts=("hemoDagger",))
-assert hn["WS Hemorrhage"] == "#showtooltip Hemorrhage\n/ws dagger\n/cast Hemorrhage"
+assert hn["WS Hemorrhage"] == hb["WS Hemorrhage"]
 
 # The same templates keep their order when all spell operands come from the client.
 g.spellNames = lua.table_from({
@@ -234,8 +234,8 @@ assert ru["WS Sinister"].startswith("#showtooltip Коварный удар\n/st
 assert ru["WS Hemorrhage"].endswith("/startattack\n/cast Ответный удар\n/cast Кровоизлияние")
 assert ru["WS Slice"].startswith("#showtooltip Мясорубка\n/cast Мясорубка\n")
 assert "/castsequence [nostealth] reset=7 Призрачный удар, Внезапный удар\n" in ru["WS Ghostly"]
-assert "[noequipped:Кинжалы] 16 0 7" in ru["WS Ambush"]
-assert "[equipped:Кинжалы] 16 0 7" in ru["WS Sinister"]
+assert "16 item:100" in ru["WS Ambush"]
+assert "16 item:200" in ru["WS Sinister"]
 assert all("Daggers" not in body for body in ru.values())
 g.spellNames[8676] = None
 g.edited = lua.table()
@@ -247,45 +247,23 @@ g.daggerType = "Daggers"
 on_event(None, "SPELLS_CHANGED")
 assert g.edited["WS Ambush"].endswith("/cast [nocombat] Pick Pocket\n/cast Ambush")
 
-# In hand mode, the limit depends on the actual UTF-8 item name.
+# Item names no longer use macro bytes; localized spell names still do.
 run("prepare for byte-limit test", {}, {16: DAGGER, 17: SWORD})
-remaining = 255 - len("/equipslot 16 ")
-sword = "Я" * (remaining // 2) + "x" * (remaining % 2)
-g.state.names[SWORD] = sword
+g.state.names[SWORD] = "x" * 300
 g.edited = lua.table()
-on_event(None, "BAG_UPDATE_DELAYED")
-assert g.edited["WS Sword"] == "/equipslot 16 " + sword
-assert len(g.edited["WS Sword"].encode("utf-8")) == 255
-# One byte over: the name gives way to /ws (out of combat only), said once, and the macro is
-# still rewritten, so no old body stays behind with a stale bag slot.
-g.state.names[SWORD] = sword + "x"
+on_event(None, "SPELLS_CHANGED")
+assert g.edited["WS Sword"] == "/equipslot 16 item:200"
+backstab_prefix = "#showtooltip\n/equipslot 16 item:100\n/cast [stealth] Ambush; "
+g.spellNames[53] = "x" * (255 - len(backstab_prefix))
+g.edited = lua.table()
+on_event(None, "SPELLS_CHANGED")
+assert len(g.edited["WS Backstab"].encode("utf-8")) == 255
+g.spellNames[53] = g.spellNames[53] + "x"
 g.edited, g.chat = lua.table(), lua.table()
-on_event(None, "BAG_UPDATE_DELAYED")
-on_event(None, "BAG_UPDATE_DELAYED")
-assert g.edited["WS Sword"] == "/ws sword" and "WS Backstab" in g.edited
-assert g.edited["WS Sinister"] == "#showtooltip Sinister Strike\n/cast Sinister Strike\n/ws sword"
-said = [m for m in g.chat.values() if "WS Sword: " in m]
-assert len(said) == 1 and "does not fit (256 bytes, limit 255)" in said[0] and "could not write" not in said[0]
-g.SlashCmdList.WEAPONSWAP("")
-g.state.create = True
-g.edited, g.chat = lua.table(), lua.table()
-g.createMacrosClick()
-assert g.edited["WS Sword"] == "/ws sword"
-assert any("WS Sword: " in m and "does not fit" in m for m in g.chat.values())
-g.state.create = False
-# A body that is too long with nothing to drop is not written, and says so.
-g.daggerType = "Я" * 120
-g.edited, g.chat = lua.table(), lua.table()
-assert run("bag mode, subclass name too long", {"0 7": DAGGER}, {16: SWORD}) == {}
-assert any("could not write WS Sword: macro uses" in m for m in g.chat.values())
-g.state.create = True
-g.createMacrosClick()
-assert not any("macros ready" in m for m in g.chat.values())
-g.state.create = False
-g.daggerType = None
-assert run("bag mode without a subclass name", {"0 7": DAGGER}, {16: SWORD}) == {}
-assert "WS Sword" in run("hand mode does not need a subclass name", {}, {16: DAGGER, 17: SWORD})
-g.daggerType = "Daggers"
+on_event(None, "SPELLS_CHANGED")
+assert "WS Backstab" not in g.edited and "WS Sword" in g.edited
+assert any("could not write WS Backstab: macro uses" in m for m in g.chat.values())
+g.spellNames[53] = SPELL_NAMES[53]
 
 # adoptSword: a one-hand non-dagger weapon equipped by hand becomes the sword.
 NEW, AXE2H, DAGGER2 = 300, 301, 302
@@ -407,7 +385,7 @@ eg.handlers[2](None, "ADDON_LOADED", "WeaponSwap")
 eg.WeaponSwapDB.dagger, eg.WeaponSwapDB.sword = DAGGER, SWORD
 eg.state.inv = era.table_from({16: SWORD, 17: SWORD})
 eg.state.bags = era.table_from({"0 7": DAGGER})
-eg.handlers[2](None, "BAG_UPDATE_DELAYED")
+eg.handlers[2](None, "SPELLS_CHANGED")
 era_macros = set(eg.edited)
 assert "WS Ghostly" not in era_macros and "WS Backstab" in era_macros, era_macros
 print("ALL OK")

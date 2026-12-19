@@ -54,14 +54,10 @@ ns.L = {
   ["could not create %s: character macro slots are full."] = "не удалось создать %s: ячейки макросов персонажа заполнены.",
   -- First %s is a macro name, second %s is one of the three reasons below.
   ["could not write %s: %s."] = "не удалось записать %s: %s.",
-  ["dagger subclass name unavailable"] = "название типа кинжалов недоступно",
   -- %s is a spell id (a number).
   ["spell name unavailable for %s"] = "название заклинания %s недоступно",
   ["macro uses %d bytes (limit %d)"] = "макрос занимает %d байт (предел %d)",
   -- Printed after "<macro name>: ". %s is an item name too long for the macro.
-  ["%s does not fit (%d bytes, limit %d), so it swaps out of combat only"] = "%s не помещается (%d байт, предел %d), поэтому смена работает только вне боя",
-  ["dagger and sword both equipped: the macros swap your hands."] = "кинжал и меч надеты: макросы будут менять оружие в руках.",
-  ["no dagger or spare sword found in your bags, and they are not one in each hand; the macros will only swap out of combat."] = "в сумках нет кинжала или запасного меча, и они не надеты по одному в каждую руку; макросы будут менять оружие только вне боя.",
   ["macros ready. Drag them from the window to your action bar."] = "макросы готовы. Перетащите их из окна на панель команд.",
   ["debug ON (log cleared; /reload saves it to disk)"] = "отладка ВКЛ (журнал очищен; /reload сохранит его на диск)",
   ["debug OFF"] = "отладка ВЫКЛ",

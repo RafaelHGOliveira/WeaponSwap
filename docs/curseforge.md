@@ -11,7 +11,7 @@ On WoW Forever, Backstab and Ambush need a dagger in the main hand. Rogue Weapon
 - **Two more options, off by default:** WS Ghostly becomes Ghostly Strike alone, for solo play where the target faces you and Ambush cannot land, or Ghostly Strike then Garrote (with Dirty Deeds, from the front). And a sword you equip by hand becomes the saved sword.
 - **Works in combat:** the macros use the game's own `/equipslot`, which Forever allows in combat.
 - **Automatic swaps out of combat:** dagger when you stealth, sword after the opener, when stealth drops, or when the fight ends. Each one is a checkbox.
-- **Two identical swords:** a main-hand and an off-hand copy of the same sword are fine. The macros pick the copy in your bags, never the one in your off hand.
+- **Two identical swords:** the out-of-combat automatic swap prefers the bag copy. A macro targets the item ID, so it cannot distinguish identical copies.
 - **Sword and dagger in both hands:** with the sword in the main hand and the dagger in the off hand, the macros swap your hands instead.
 - **Debug log:** one checkbox records swaps, casts and error messages, for bug reports.
 
@@ -23,7 +23,7 @@ On WoW Forever, Backstab and Ambush need a dagger in the main hand. Rogue Weapon
 4. Drag the macro icons from the window onto your action bar.
 5. Tick the automatic swaps you want.
 
-The macros keep themselves up to date. When your bags change or you drag in a new weapon, the addon rewrites them as soon as you are out of combat.
+The macros target your saved weapons by item ID, so moving a weapon to another bag slot does not invalidate the macro. Saving a different weapon updates the macro out of combat.
 
 ## The macros
 

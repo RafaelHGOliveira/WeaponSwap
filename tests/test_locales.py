@@ -33,6 +33,7 @@ OPTIONS = ("pickPocket", "startAttack", "ghostlyAlone", "ghostlyGarrote", "ripos
 SETUPS = {  # title: (bags, inventory)
     "bag, sword in hand": ({"0 7": base.DAGGER}, {16: base.SWORD, 17: base.SWORD}),
     "bag, dagger in hand": ({"1 3": base.SWORD}, {16: base.DAGGER, 17: base.SWORD}),
+    "off-hand dagger with configured dagger in bag": ({"3 9": base.DAGGER}, {16: base.SWORD, 17: base.OTHER_DAGGER}),
     "one in each hand": ({}, {16: base.SWORD, 17: base.DAGGER}),
     "nothing in the bags": ({}, {16: base.SWORD}),
 }
@@ -109,11 +110,12 @@ def check(locale):
             for option, on in zip(OPTIONS, ticked):
                 g.WeaponSwapDB[option] = on
             g.edited = lua.table()
-            g.handlers[2](None, "BAG_UPDATE_DELAYED")
+            g.handlers[2](None, "SPELLS_CHANGED")
             bodies = {n: g.edited[n] for n in g.edited}
             assert len(bodies) == MACROS, f"{locale}, {title}, {ticked}: only {sorted(bodies)} were written"
             for name, body in bodies.items():
                 size = len(body.encode("utf-8"))
+                assert "[equipped:" not in body and "[noequipped:" not in body
                 assert size <= 255 and "{" not in body, f"{locale}, {title}: {name} is {size} bytes\n{body}"
                 longest = max(longest, size)
     print(f"{locale}: {len(text)}/{len(KEYS)} texts, longest macro {longest} bytes")

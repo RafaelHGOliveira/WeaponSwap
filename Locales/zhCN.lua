@@ -54,14 +54,10 @@ ns.L = {
   ["could not create %s: character macro slots are full."] = "无法创建 %s: 角色专用宏已满。",
   -- First %s is a macro name, second %s is one of the three reasons below.
   ["could not write %s: %s."] = "无法写入 %s: %s。",
-  ["dagger subclass name unavailable"] = "无法获取匕首的类别名称",
   -- %s is a spell id (a number).
   ["spell name unavailable for %s"] = "无法获取法术 %s 的名称",
   ["macro uses %d bytes (limit %d)"] = "宏占用 %d 字节（上限 %d）",
   -- Printed after "<macro name>: ". %s is an item name too long for the macro.
-  ["%s does not fit (%d bytes, limit %d), so it swaps out of combat only"] = "%s放不下（%d 字节，上限 %d），因此只能在战斗外换装",
-  ["dagger and sword both equipped: the macros swap your hands."] = "匕首和单手剑都已装备：宏会在主副手之间互换。",
-  ["no dagger or spare sword found in your bags, and they are not one in each hand; the macros will only swap out of combat."] = "背包中找不到匕首或备用单手剑，两只手也不是各持一把；宏只能在战斗外换装。",
   ["macros ready. Drag them from the window to your action bar."] = "宏已准备好。请从窗口将它们拖到动作条上。",
   ["debug ON (log cleared; /reload saves it to disk)"] = "调试已开启(日志已清空，/reload 会将其存盘)",
   ["debug OFF"] = "调试已关闭",

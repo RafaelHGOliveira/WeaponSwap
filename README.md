@@ -168,40 +168,24 @@ combat ends" bring the sword back.
 ## How it works
 
 WoW Forever blocks addon code from equipping items in combat, even from a key press.
-The game's own macro commands are allowed, so the macros never call the addon. Each
-one holds a plain `/equipslot` line:
+With a configured weapon, WeaponSwap writes the game's secure equip command:
 
 ```
 #showtooltip Sinister Strike
 /cast Sinister Strike
-/equipslot [equipped:Daggers] 16 0 7
+/equipslot 16 item:12345
 ```
 
-`16` is the main hand, and `0 7` is the bag slot of the weapon that is not in your
-hand. When one weapon goes in, the other drops into the slot it left, so the slot
-stays the same from swap to swap. `[equipped:Daggers]` stops the macro from swapping
-when you already hold the right weapon.
+Slot 16 is the main hand; 12345 is an example of a saved weapon's item ID.
+The same macro works whether the weapon has moved in the bags or is in
+the off hand. It does not check for a dagger in either hand. If the role
+has no configured weapon, the macro falls back to the out-of-combat /ws
+command.
 
-A bag slot points at one exact item. With two copies of the same sword in main hand
-and off hand, equipping by name could grab the off-hand one; the bag slot can't. When
-your bags change, WeaponSwap rewrites the slot in the macros as soon as you are out of
-combat.
-
-### Sword in the main hand, dagger in the off hand
-
-With only two weapons, one in each hand, there is no bag slot to point at, and
-`[equipped:Daggers]` is true whichever hand holds the dagger. In that setup the macros
-equip by name, with no conditional:
-
-```
-#showtooltip Ambush
-/equipslot 16 Edward's Knife
-/cast Ambush
-```
-
-Putting the off-hand dagger in the main hand swaps the two hands: the sword goes to the
-off hand. WS Sinister and WS Sword equip the sword by name the same way, which swaps
-them back. The automatic swaps and the window's left-click swap the hands too.
+With two identical weapons, an item ID cannot distinguish the copies.
+The normal out-of-combat automatic swap still prefers the bag copy.
+In-combat movement between hands, selection between duplicate items and
+the global cooldown on repeat presses need in-game verification.
 
 ## Works with Rogue Poison
 

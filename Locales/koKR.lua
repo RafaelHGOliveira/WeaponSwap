@@ -54,14 +54,10 @@ ns.L = {
   ["could not create %s: character macro slots are full."] = "%s 생성 실패: 캐릭터 매크로 칸이 가득 찼습니다.",
   -- First %s is a macro name, second %s is one of the three reasons below.
   ["could not write %s: %s."] = "%s 작성 실패: %s.",
-  ["dagger subclass name unavailable"] = "단검 무기 분류 이름을 알 수 없음",
   -- %s is a spell id (a number).
   ["spell name unavailable for %s"] = "주문 이름을 알 수 없음: %s",
   ["macro uses %d bytes (limit %d)"] = "매크로가 %d바이트 사용 (제한 %d)",
   -- Printed after "<macro name>: ". %s is an item name too long for the macro.
-  ["%s does not fit (%d bytes, limit %d), so it swaps out of combat only"] = "너무 긴 이름 %s (%d바이트, 제한 %d): 전투 중이 아닐 때만 교체됩니다",
-  ["dagger and sword both equipped: the macros swap your hands."] = "단검과 도검을 모두 장착 중: 매크로가 양손 무기를 서로 바꿉니다.",
-  ["no dagger or spare sword found in your bags, and they are not one in each hand; the macros will only swap out of combat."] = "소지품에서 단검이나 여분의 도검을 찾을 수 없고 양손에 하나씩 장착하지도 않았습니다. 매크로는 전투 중이 아닐 때만 교체합니다.",
   ["macros ready. Drag them from the window to your action bar."] = "매크로 준비 완료. 창에서 행동 단축바로 끌어 놓으십시오.",
   ["debug ON (log cleared; /reload saves it to disk)"] = "디버그 켜짐 (기록 초기화됨, /reload 시 디스크에 저장)",
   ["debug OFF"] = "디버그 꺼짐",

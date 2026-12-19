@@ -8,7 +8,7 @@
 <li><strong>More options, off by default:</strong> WS Ghostly becomes Ghostly Strike alone, for solo play where the target faces you and Ambush cannot land, or Ghostly Strike then Garrote (with Dirty Deeds, from the front). A sword you equip by hand becomes the saved sword. WS Sinister and WS Hemorrhage cast Riposte before their strike. WS Hemorrhage puts the dagger in first, for 145% weapon damage.
 <li><strong>Works in combat:</strong> the macros use the game's own <code>/equipslot</code>, which Forever allows in combat.</li>
 <li><strong>Automatic swaps out of combat:</strong> dagger when you stealth, sword after the opener, when stealth drops, or when the fight ends. Each one is a checkbox.</li>
-<li><strong>Two identical swords:</strong> a main-hand and an off-hand copy of the same sword are fine. The macros pick the copy in your bags, never the one in your off hand.</li>
+<li><strong>Two identical swords:</strong> the out-of-combat automatic swap prefers the bag copy. A macro targets the item ID, so it cannot distinguish identical copies.</li>
 <li><strong>Sword and dagger in both hands:</strong> with the sword in the main hand and the dagger in the off hand, the macros swap your hands instead.</li>
 <li><strong>Debug log:</strong> one checkbox records swaps, casts and error messages, for bug reports.</li>
 </ul>
@@ -20,7 +20,7 @@
 <li>Drag the macro icons from the window onto your action bar.</li>
 <li>Tick the automatic swaps you want.</li>
 </ol>
-<p>The macros keep themselves up to date. When your bags change or you drag in a new weapon, the addon rewrites them as soon as you are out of combat.</p>
+<p>The macros target your saved weapons by item ID, so moving a weapon to another bag slot does not invalidate the macro. Saving a different weapon updates the macro out of combat.</p>
 <h2>The macros</h2>
 <table>
 <thead>

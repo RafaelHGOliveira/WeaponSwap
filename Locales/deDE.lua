@@ -54,14 +54,10 @@ ns.L = {
   ["could not create %s: character macro slots are full."] = "%s konnte nicht erstellt werden: Alle Charaktermakro-Plätze sind belegt.",
   -- First %s is a macro name, second %s is one of the three reasons below.
   ["could not write %s: %s."] = "%s konnte nicht geschrieben werden: %s.",
-  ["dagger subclass name unavailable"] = "Name der Dolch-Waffenklasse nicht verfügbar",
   -- %s is a spell id (a number).
   ["spell name unavailable for %s"] = "Zaubername für %s nicht verfügbar",
   ["macro uses %d bytes (limit %d)"] = "Makro belegt %d Bytes (Limit %d)",
   -- Printed after "<macro name>: ". %s is an item name too long for the macro.
-  ["%s does not fit (%d bytes, limit %d), so it swaps out of combat only"] = "%s passt nicht hinein (%d Bytes, Limit %d), daher wird nur außerhalb des Kampfes gewechselt",
-  ["dagger and sword both equipped: the macros swap your hands."] = "Dolch und Schwert sind beide angelegt: Die Makros wechseln Eure Waffen.",
-  ["no dagger or spare sword found in your bags, and they are not one in each hand; the macros will only swap out of combat."] = "Kein Dolch oder Ersatzschwert in Euren Taschen gefunden, und nicht je eine Waffe in jeder Hand; die Makros wechseln nur außerhalb des Kampfes.",
   ["macros ready. Drag them from the window to your action bar."] = "Makros bereit. Zieht sie aus dem Fenster auf Eure Aktionsleiste.",
   ["debug ON (log cleared; /reload saves it to disk)"] = "Debug AN (Protokoll geleert; /reload speichert es auf der Festplatte)",
   ["debug OFF"] = "Debug AUS",

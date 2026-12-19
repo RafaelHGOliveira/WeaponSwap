@@ -54,14 +54,10 @@ ns.L = {
   ["could not create %s: character macro slots are full."] = "無法建立 %s: 角色專用巨集欄位已滿。",
   -- First %s is a macro name, second %s is one of the three reasons below.
   ["could not write %s: %s."] = "無法寫入 %s: %s。",
-  ["dagger subclass name unavailable"] = "無法取得匕首的武器類型名稱",
   -- %s is a spell id (a number).
   ["spell name unavailable for %s"] = "無法取得法術 %s 的名稱",
   ["macro uses %d bytes (limit %d)"] = "巨集使用了 %d 位元組（上限 %d）",
   -- Printed after "<macro name>: ". %s is an item name too long for the macro.
-  ["%s does not fit (%d bytes, limit %d), so it swaps out of combat only"] = "%s 放不下（%d 位元組，上限 %d），因此只能在戰鬥外換裝",
-  ["dagger and sword both equipped: the macros swap your hands."] = "匕首與劍都已裝備：巨集會對調你的雙手武器。",
-  ["no dagger or spare sword found in your bags, and they are not one in each hand; the macros will only swap out of combat."] = "背包中找不到匕首或備用的劍，且雙手也不是各持一把；巨集只能在戰鬥外換裝。",
   ["macros ready. Drag them from the window to your action bar."] = "巨集已就緒。請從視窗將它們拖曳到快捷列。",
   ["debug ON (log cleared; /reload saves it to disk)"] = "除錯已開啟 (記錄已清除；/reload 會將記錄存到磁碟)",
   ["debug OFF"] = "除錯已關閉",

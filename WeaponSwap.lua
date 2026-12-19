@@ -11,20 +11,12 @@
 --   * In combat, "/use <bag> <slot>" on a one-hander puts it in the OFF hand (debug
 --     log 2026-11-15: the sword swapped with the off-hand copy, main hand kept the
 --     dagger, and each swap started the global cooldown, so Sinister Strike failed).
--- So the macros use "/equipslot 16 <bag> <slot>": the weapon not in the main hand always sits
--- in the same bag slot (equipping swaps it with the one coming out), and a bag slot
--- names one exact copy, which matters with two swords of the same item id. The addon
--- rewrites the macros with that slot out of combat. The automatic swaps run only out
--- of combat: dagger on entering stealth, sword when combat ends or after a stealth opener,
--- and whichever the options want after login, a loading screen or a resurrection.
--- "After a stealth opener" still works: the game reports the opener's cast a moment
--- before it flags you in combat, so the sword does come back (written in the CurseForge
--- FAQ, docs/curseforge.md, 2026-11-15). Any later swap in that fight needs a macro.
--- With the dagger in the off hand and no weapon in the bags there is no bag slot, and
--- [equipped:Daggers] is true in either hand, so the macros use "/equipslot 16 <name>":
--- equipping the off-hand weapon in the main hand swaps the two hands. Not yet confirmed
--- in game (1.3.1, 2026-11-20): that it swaps in combat, and that pressing it with the
--- weapon already in the main hand neither errors nor starts the global cooldown.
+-- Secure macros target the saved weapon by item ID, not a mutable bag slot.
+-- [equipped:Daggers] matches either hand, so it cannot guard a main-hand swap.
+-- Item IDs select a type, not a particular copy; identical weapons still need
+-- an in-game check. The out-of-combat automatic swaps still prefer the bag copy.
+-- An opener can report its cast just before combat is flagged, so the existing
+-- out-of-combat sword-after-opener behavior is unchanged.
 
 local MAIN_HAND = 16
 local ROLES = { "dagger", "sword" }
@@ -195,41 +187,14 @@ local function macroIcon(m)
   return id and GetItemIcon(id) or "INV_MISC_QUESTIONMARK"
 end
 
-local function findInBags(id)
-  if not id then return end
-  local Container = C_Container or _G
-  for bag = 0, NUM_BAG_SLOTS or 4 do
-    for i = 1, Container.GetContainerNumSlots(bag) do
-      if Container.GetContainerItemID(bag, i) == id then return bag .. " " .. i end
-    end
-  end
-end
-
--- The bag slot holding the dagger (sword mode) or the spare sword (dagger mode).
-local function swapSlot()
-  return findInBags(WeaponSwapDB.dagger) or findInBags(WeaponSwapDB.sword)
-end
-
--- Dagger and sword both equipped, one per hand, neither in the bags: the names the
--- macros equip by. Nil while an item name has not loaded yet.
-local function handNames()
-  local d, s = WeaponSwapDB.dagger, WeaponSwapDB.sword
-  if not d or not s or findInBags(d) or findInBags(s) then return end
-  local mh, oh = GetInventoryItemID("player", 16), GetInventoryItemID("player", 17)
-  if not ((mh == d and oh == s) or (mh == s and oh == d)) then return end
-  local dagger, sword = GetItemInfo(d), GetItemInfo(s)
-  if dagger and sword then return { dagger = dagger, sword = sword } end
-end
-
 local MAX_MACRO_BYTES = 255
 local WEAPON_CLASS, DAGGER_SUBCLASS = 2, 15
-local GetItemSubClassInfo = (C_Item and C_Item.GetItemSubClassInfo) or GetItemSubClassInfo
 
 -- Pick Pocket before Ambush, on one press: it has no global cooldown, and the debug log
 -- (2026-11-16) shows "/cast Pick Pocket" + "/cast Sap" landing both on the same press.
 -- Ambush still needs you behind the target, Pick Pocket does not. [nocombat] skips it
 -- after Vanish, where it fails.
-local function macroBody(m, slot, names)
+local function macroBody(m)
   for _, alt in ipairs(m.alts or {}) do
     if WeaponSwapDB[alt.key] then m = alt break end
   end
@@ -245,22 +210,9 @@ local function macroBody(m, slot, names)
     local cond = startAttack == true and "" or " " .. startAttack
     body = body:gsub("\n/cast", "\n/startattack" .. cond .. "\n/cast", 1) -- /cast or /castsequence
   end
-  local swap, byName
-  local name = names and names[m.fallback]
-  if not m.fallback then
-    -- A body with no swap: only its spell names are filled in below.
-  elseif slot then
-    local daggerType = GetItemSubClassInfo and GetItemSubClassInfo(WEAPON_CLASS, DAGGER_SUBCLASS)
-    if not daggerType or daggerType == "" then return nil, L["dagger subclass name unavailable"] end
-    local condition = m.fallback == "dagger" and "noequipped" or "equipped"
-    swap = format("/equipslot [%s:%s] %d %s", condition, daggerType, MAIN_HAND, slot)
-  elseif name then
-    -- One weapon per hand: the dagger condition would match either hand.
-    swap, byName = format("/equipslot %d %s", MAIN_HAND, name), true
-  else
-    -- No weapon in the bags: /ws works out of combat only.
-    swap = "/ws " .. m.fallback
-  end
+  local id = m.fallback and WeaponSwapDB[m.fallback]
+  local swap = id and format("/equipslot %d item:%d", MAIN_HAND, id)
+      or (m.fallback and ("/ws " .. m.fallback))
   local function fill(swapLine)
     local missing
     local text = body:gsub("{(%w+)}", function(token)
@@ -275,12 +227,6 @@ local function macroBody(m, slot, names)
   local text, reason = fill(swap)
   if not text then return nil, reason end
   -- Lua string lengths count bytes. Never let the game truncate an equip or cast line.
-  if #text > MAX_MACRO_BYTES and byName then
-    -- A long item name (two bytes a letter in Cyrillic): swap through /ws, out of combat only.
-    -- Leaving the old macro would keep a bag slot that may hold another weapon by now.
-    reason = format(L["%s does not fit (%d bytes, limit %d), so it swaps out of combat only"], name, #text, MAX_MACRO_BYTES)
-    text = fill("/ws " .. m.fallback)
-  end
   if #text > MAX_MACRO_BYTES then
     return nil, format(L["macro uses %d bytes (limit %d)"], #text, MAX_MACRO_BYTES)
   end
@@ -299,11 +245,10 @@ end
 -- Rewrites existing macros whose generated contents changed. Out of combat only.
 local function updateMacros()
   if not WeaponSwapDB or InCombatLockdown() then return end
-  local slot, names = swapSlot(), handNames()
   for _, m in ipairs(MACROS) do
     local index = GetMacroIndexByName(m.name)
     if index > 0 then
-      local body, reason = macroBody(m, slot, names)
+      local body, reason = macroBody(m)
       reportMacroError(m.name, body, reason)
       if body and select(3, GetMacroInfo(index)) ~= body then
         EditMacro(index, m.name, macroIcon(m), body)
@@ -318,11 +263,10 @@ local function createMacros()
     say(L["cannot create macros in combat."])
     return
   end
-  local slot, names = swapSlot(), handNames()
   local allReady = true
   for _, m in ipairs(MACROS) do
     local index = GetMacroIndexByName(m.name)
-    local body, reason = macroBody(m, slot, names)
+    local body, reason = macroBody(m)
     reportMacroError(m.name, body, reason, true)
     if not body then
       allReady = false
@@ -335,11 +279,6 @@ local function createMacros()
   end
   for _, m in ipairs(MACROS) do
     if m.button then m.button:GetScript("OnShow")(m.button) end
-  end
-  if names then
-    say(L["dagger and sword both equipped: the macros swap your hands."])
-  elseif not slot then
-    say(L["no dagger or spare sword found in your bags, and they are not one in each hand; the macros will only swap out of combat."])
   end
   if allReady then say(L["macros ready. Drag them from the window to your action bar."]) end
 end
@@ -692,7 +631,6 @@ events:RegisterEvent("UPDATE_STEALTH")
 events:RegisterEvent("PLAYER_REGEN_ENABLED") -- combat ended
 events:RegisterUnitEvent("UNIT_SPELLCAST_SUCCEEDED", "player")
 events:RegisterEvent("SPELLS_CHANGED")
-events:RegisterEvent("BAG_UPDATE_DELAYED") -- bag slots moved: rewrite the macros
 events:RegisterEvent("PLAYER_EQUIPMENT_CHANGED") -- a weapon moved to or from the off hand
 events:RegisterEvent("PLAYER_ENTERING_WORLD") -- login, /reload, loading screens
 events:RegisterEvent("PLAYER_ALIVE") -- resurrected without releasing
@@ -719,11 +657,11 @@ events:SetScript("OnEvent", function(_, event, arg1, _, spellID)
     if WeaponSwapDB.swordAfterOpener and isOpener(spellID) then
       autoEquip("sword")
     end
-  elseif event == "BAG_UPDATE_DELAYED" or event == "PLAYER_EQUIPMENT_CHANGED" or event == "SPELLS_CHANGED" then
+  elseif event == "PLAYER_EQUIPMENT_CHANGED" or event == "SPELLS_CHANGED" then
     if event == "PLAYER_EQUIPMENT_CHANGED" and arg1 == MAIN_HAND then adoptSword() end
     updateMacros()
   elseif event == "GET_ITEM_INFO_RECEIVED" then
-    -- The hand-swap macros need the item names.
+    -- The icon may now be available for the selected item.
     if arg1 == WeaponSwapDB.dagger or arg1 == WeaponSwapDB.sword then updateMacros() end
     if window and window:IsShown() then refresh() end
   elseif event == "PLAYER_ENTERING_WORLD" or event == "PLAYER_ALIVE" or event == "PLAYER_UNGHOST" then
