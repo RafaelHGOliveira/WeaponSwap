@@ -61,7 +61,7 @@ Forever does not let an addon swap gear in combat by itself. After an opener fro
 The game greys out Backstab without a dagger, even though the macro swaps first. Press it anyway: it swaps, and the next press hits. Forever hides your energy value from addons, so the addon cannot recolor the button.
 
 **Something went wrong. What do I send?**
-Tick Debug log, reproduce the problem and `/reload`. Then attach `WTF\Account\<account>\<realm>\<character>\SavedVariables\WeaponSwap.lua` to an issue on GitHub.
+Tick Debug log, reproduce the problem and `/reload`. Then attach `WTF\Account\YOUR_ACCOUNT\YOUR_REALM\YOUR_CHARACTER\SavedVariables\WeaponSwap.lua` to an issue on GitHub.
 
 ## Supported versions
 
