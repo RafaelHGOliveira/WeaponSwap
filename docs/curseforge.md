@@ -13,6 +13,7 @@ On WoW Forever, Backstab and Ambush need a dagger in the main hand. Rogue Weapon
 - **Automatic swaps out of combat:** dagger when you stealth, sword after the opener, when stealth drops, or when the fight ends. Each one is a checkbox.
 - **Two identical swords:** a main-hand and an off-hand copy of the same sword are fine. The macros pick the copy in your bags, never the one in your off hand.
 - **Sword and dagger in both hands:** with the sword in the main hand and the dagger in the off hand, the macros swap your hands instead.
+- **Any client language:** the macros use your client's own spell names. The window and chat text are translated into German, Spanish, French, Korean, Brazilian Portuguese, Russian and Chinese (Simplified and Traditional). The translations are machine-made: corrections are welcome on GitHub.
 - **Debug log:** one checkbox records swaps, casts and error messages, for bug reports.
 
 ## Getting started
