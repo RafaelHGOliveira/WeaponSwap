@@ -45,7 +45,7 @@ gh auth status --active --hostname github.com *> $null; Assert-Ok 'GitHub authen
 $token = (Get-Content -Raw $TokenFile).Trim()
 if (-not $token) { throw 'CurseForge token is empty' }
 
-uv run -q tests/test_macros.py; Assert-Ok 'tests'
+uv run -q tests/test_locales.py; Assert-Ok 'tests' # runs test_macros.py first
 
 $toc = Get-Content -Raw WeaponSwap.toc
 $bumped = $toc -replace '(?m)^## Version: .*$', "## Version: $Version"
@@ -65,5 +65,5 @@ $upload = Invoke-RestMethod -Method Post -Headers $headers `
 # Wago pulls releases from GitHub (project aNergB62); the WowUp Hub installs the zip attached to it.
 gh @ghArgs; Assert-Ok "GitHub release after CurseForge file $($upload.id)"
 
-Copy-Item WeaponSwap.lua, WeaponSwap.toc $AddOns
+Copy-Item WeaponSwap.lua, WeaponSwap.toc, Locales $AddOns -Recurse -Force
 "v$Version released and copied to $AddOns"

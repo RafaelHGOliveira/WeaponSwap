@@ -1,9 +1,27 @@
 ## Interface: 16001
 ## Title: WeaponSwap
 ## Notes: Swaps the main hand between a saved dagger and a saved sword. /ws for help.
+## Notes-deDE: Wechselt die Waffenhand zwischen einem gespeicherten Dolch und einem gespeicherten Schwert. /ws für Hilfe.
+## Notes-esES: Alterna la mano principal entre una daga y una espada guardadas. /ws muestra la ayuda.
+## Notes-esMX: Alterna la mano derecha entre una daga y una espada guardadas. /ws muestra la ayuda.
+## Notes-frFR: Alterne la main droite entre une dague et une épée enregistrées. /ws pour l'aide.
+## Notes-koKR: 저장한 단검과 도검 사이에서 주장비를 교체합니다. /ws 입력 시 도움말.
+## Notes-ptBR: Alterna a mão principal entre uma adaga e uma espada salvas. /ws para ajuda.
+## Notes-ruRU: Меняет оружие в правой руке между сохранённым кинжалом и мечом. Справка: /ws.
+## Notes-zhCN: 在已保存的匕首和单手剑之间切换主手武器。输入 /ws 查看帮助。
+## Notes-zhTW: 在儲存的匕首與劍之間切換主手武器。輸入 /ws 查看說明。
 ## Version: 1.8.0
 ## IconTexture: Interface\AddOns\WeaponSwap\Media\icon
 ## X-Curse-Project-ID: 1809071
 ## SavedVariablesPerCharacter: WeaponSwapDB
 
+Locales\deDE.lua
+Locales\esES.lua
+Locales\esMX.lua
+Locales\frFR.lua
+Locales\koKR.lua
+Locales\ptBR.lua
+Locales\ruRU.lua
+Locales\zhCN.lua
+Locales\zhTW.lua
 WeaponSwap.lua
