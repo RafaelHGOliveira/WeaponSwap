@@ -9,7 +9,8 @@ says what it does for players; this file is the workflow.
    `tests/test_macros.py` first (`-v` prints every macro body), then checks each translation.
    When a change adds a macro, an option or a weapon setup, add its case to `test_macros.py`.
    The pre-commit hook in `.githooks/` runs it too (enable per clone:
-   `git config core.hooksPath .githooks`).
+   `git config core.hooksPath .githooks`), and so does `.github/workflows/test.yml` on every
+   push and pull request.
 2. Commit it, without asking.
 3. Copy `WeaponSwap.lua`, `WeaponSwap.toc` and the `Locales` folder to
    `C:\Program Files (x86)\World of Warcraft\_forever_\Interface\AddOns\WeaponSwap\`.
@@ -45,6 +46,14 @@ Run `pwsh -NoProfile -File tests/test_release.ps1` after changing the release sc
 commits "Release X", tags, pushes, uploads the `git archive` zip to CurseForge, creates the
 GitHub release with the zip attached (Wago project `aNergB62` pulls it, the WowUp Hub installs the zip) and copies the files into the game. Before running anything heavy, check that the game is not
 running (see the global instructions).
+
+## CurseForge description
+
+`docs/curseforge.md` is the project page's text and `docs/curseforge.html` the same text for the
+page's HTML editor; `tests/test_description.py` (hook, release and CI) fails when they differ.
+The upload API does not touch the page: Rafael pastes it, and `release.ps1` says when it changed
+since the last tag. Write a placeholder in code as `YOUR_NAME`: the page shows `<name>` there as
+`&lt;name&gt;`.
 
 ## Debug log
 
