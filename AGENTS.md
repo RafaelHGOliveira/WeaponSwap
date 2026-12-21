@@ -47,13 +47,31 @@ commits "Release X", tags, pushes, uploads the `git archive` zip to CurseForge, 
 GitHub release with the zip attached (Wago project `aNergB62` pulls it, the WowUp Hub installs the zip) and copies the files into the game. Before running anything heavy, check that the game is not
 running (see the global instructions).
 
+A change that rests on what a client API returns on Forever is released once the game has
+answered: add the expression to `PROBES` in KBExport and read `kb probe` (in the kb repo), or
+release only when Rafael says to go without it. 1.9.0 shipped `GetItemSubClassInfo` unread, and
+every press of WS Backstab swapped the weapons.
+
 ## CurseForge description
 
 `docs/curseforge.md` is the project page's text and `docs/curseforge.html` the same text for the
 page's HTML editor; `tests/test_description.py` (hook, release and CI) fails when they differ.
-The upload API does not touch the page: Rafael pastes it, and `release.ps1` says when it changed
-since the last tag. Write a placeholder in code as `YOUR_NAME`: the page shows `<name>` there as
-`&lt;name&gt;`.
+Write a placeholder in code as `YOUR_NAME`: the page shows `<name>` there as `&lt;name&gt;`.
+
+The upload API does not touch the page; `release.ps1` says when the text changed since the last
+tag. After the push, update the page from a T3 browser tab on `https://authors.curseforge.com/`,
+where Rafael's CurseForge session lives (an SSO login page means he logs in there first):
+
+```js
+const html = await (await fetch('https://raw.githubusercontent.com/RafaelHGOliveira/WeaponSwap/main/docs/curseforge.html', {cache: 'no-store'})).text();
+await fetch('/_api/projects/description/1809071', {method: 'PUT', credentials: 'include',
+  headers: {'Content-Type': 'application/json'}, body: JSON.stringify({description: html, descriptionType: 1})});
+```
+
+The fetched length must match the pushed file (raw.githubusercontent.com caches for a few minutes).
+GET the same URL to read it back, then open https://www.curseforge.com/wow/addons/rogue-weaponswap:
+the headings, lists, table and images render, with no literal tags. The comments are on its
+`/comments` page, readable from the same browser.
 
 ## Debug log
 
