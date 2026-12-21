@@ -91,7 +91,7 @@ def check(locale):
     # The translation reaches the player: a chat line, and the button with its chat line.
     def said(key):
         return any(text[key] in line for line in g.chat.values())
-    g.daggerType = names["dagger"]
+    g.daggerType = g.itemSubtype = names["dagger"]  # a dagger's subtype is the VerboseName
     g.state.bags, g.state.inv = lua.table_from({"0 7": base.DAGGER}), lua.table_from({16: base.SWORD})
     g.chat = lua.table()
     g.SlashCmdList.WEAPONSWAP("help")
@@ -101,6 +101,7 @@ def check(locale):
     assert said("macros ready. Drag them from the window to your action bar."), f"{locale}: the button's chat line is not translated"
     g.state.create = False
     longest = 0
+    # The subclass API may return either name; the macros must still name the item's subtype.
     for dagger in {names["dagger"], names.get("dagger_display", names["dagger"])}:
         g.daggerType = dagger
         for (title, (bags, inv)), ticked in itertools.product(
@@ -112,6 +113,7 @@ def check(locale):
             g.handlers[2](None, "BAG_UPDATE_DELAYED")
             bodies = {n: g.edited[n] for n in g.edited}
             assert len(bodies) == MACROS, f"{locale}, {title}, {ticked}: only {sorted(bodies)} were written"
+            base.check_conditions(bodies, names["dagger"], f"{locale}, API {dagger!r}, {title}: ")
             for name, body in bodies.items():
                 size = len(body.encode("utf-8"))
                 assert size <= 255 and "{" not in body, f"{locale}, {title}: {name} is {size} bytes\n{body}"

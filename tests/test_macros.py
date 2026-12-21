@@ -9,6 +9,7 @@ It checks what the addon writes, not what the game does with it: client behaviou
 (does /equipslot swap hands in combat?) still needs a test in game.
 """
 import pathlib
+import re
 import sys
 
 ADDON = pathlib.Path(__file__).resolve().parent.parent / "WeaponSwap.lua"
@@ -60,11 +61,16 @@ C_Item = {
   GetItemInfoInstant = function(id)
     local t = state.instant[id]
     if t then return id, nil, t[3], t[1], nil, 2, t[2] end
+    if id == 100 and itemSubtype then return id, "Weapon", itemSubtype, "INVTYPE_WEAPON", nil, 2, 15 end
   end,
 }
 C_Spell = { GetSpellName = function(id) return spellNames[id] end }
 C_SpellBook = { IsSpellKnown = function(id) return state.known and state.known[id] end }
-daggerType = "Daggers"
+-- itemSubtype: the dagger's subtype, the text [equipped:...] compares in game (1.8.0's "Daggers"
+-- matched on enUS). daggerType: what the subclass API returns, not seen in game; the singular
+-- DisplayName here, the answer that would explain 1.9.0 swapping on every press.
+itemSubtype = "Daggers"
+daggerType = "Dagger"
 function GetMacroIndexByName(name) return state.create and 0 or 1 end
 function GetMacroInfo(i) return nil, nil, nil end
 edited = {}
@@ -111,6 +117,17 @@ on_event(None, "ADDON_LOADED", "WeaponSwap")
 g.WeaponSwapDB.dagger, g.WeaponSwapDB.sword = DAGGER, SWORD
 
 
+CONDITION = re.compile(r"\[(?:no)?equipped:([^\]]+)\]")
+
+
+def check_conditions(bodies, subtype, where=""):
+    """In game [equipped:X] is true only when X is the weapon's subtype: any other text makes
+    [noequipped:X] always true, and the dagger macros swap on every press (1.9.0)."""
+    for name, body in bodies.items():
+        for text in CONDITION.findall(body):
+            assert text == subtype, f"{where}{name}: [equipped:{text}] never matches a dagger ({subtype!r})\n{body}"
+
+
 def run(title, bags, inv, names=True, opts=()):
     st = g.state
     st.bags = lua.table_from(bags)
@@ -129,7 +146,10 @@ def run(title, bags, inv, names=True, opts=()):
             print(body)
         assert len(body.encode("utf-8")) <= 255, name
         assert "%s" not in body and "{" not in body, name
-    return {n: g.edited[n] for n in g.edited}
+    bodies = {n: g.edited[n] for n in g.edited}
+    if g.itemSubtype:
+        check_conditions(bodies, g.itemSubtype, f"{title}: ")
+    return bodies
 
 
 bag_sword = run("bag mode: sword MH, dagger in bag 0 7", {"0 7": DAGGER}, {16: SWORD, 17: SWORD})
@@ -222,7 +242,7 @@ g.spellNames = lua.table_from({
     1752: "Коварный удар", 5171: "Мясорубка", 8676: "Внезапный удар",
     14251: "Ответный удар", 14278: "Призрачный удар", 16511: "Кровоизлияние",
 })
-g.daggerType = "Кинжалы"
+g.daggerType, g.itemSubtype = "Кинжал", "Кинжалы"
 ru_gg = run("localized ghostlyGarrote: no swap, names still filled in", {"0 7": DAGGER}, {16: SWORD}, opts=("ghostlyGarrote",))
 assert ru_gg["WS Ghostly"] == "#showtooltip\n/castsequence reset=7 Призрачный удар, Гаррота"
 ru = run("localized spell names", {"0 7": DAGGER}, {16: SWORD},
@@ -243,7 +263,7 @@ on_event(None, "PLAYER_ENTERING_WORLD")
 assert not any(n in g.edited for n in ("WS Ambush", "WS Backstab", "WS Ghostly"))
 assert g.edited["WS Garrote"] == ru["WS Garrote"]
 g.spellNames = lua.table_from(SPELL_NAMES)
-g.daggerType = "Daggers"
+g.daggerType, g.itemSubtype = "Dagger", "Daggers"
 on_event(None, "SPELLS_CHANGED")
 assert g.edited["WS Ambush"].endswith("/cast [nocombat] Pick Pocket\n/cast Ambush")
 
@@ -274,7 +294,7 @@ assert g.edited["WS Sword"] == "/ws sword"
 assert any("WS Sword: " in m and "does not fit" in m for m in g.chat.values())
 g.state.create = False
 # A body that is too long with nothing to drop is not written, and says so.
-g.daggerType = "Я" * 120
+g.itemSubtype = "Я" * 120
 g.edited, g.chat = lua.table(), lua.table()
 assert run("bag mode, subclass name too long", {"0 7": DAGGER}, {16: SWORD}) == {}
 assert any("could not write WS Sword: macro uses" in m for m in g.chat.values())
@@ -282,22 +302,13 @@ g.state.create = True
 g.createMacrosClick()
 assert not any("macros ready" in m for m in g.chat.values())
 g.state.create = False
-g.daggerType = None
+g.daggerType, g.itemSubtype = None, None
 assert run("bag mode without a subclass name", {"0 7": DAGGER}, {16: SWORD}) == {}
 assert "WS Sword" in run("hand mode does not need a subclass name", {}, {16: DAGGER, 17: SWORD})
-g.daggerType = "Daggers"
-
-# The condition takes the saved dagger's own subtype, not the subclass API: with the API's
-# "Dagger" in [noequipped:...], 1.9.0's WS Backstab swapped dagger and sword on every press.
+# No item data for the dagger: the subclass API's name is the fallback.
 g.daggerType = "Dagger"
-g.state.instant = lua.table_from({DAGGER: lua.table_from(["INVTYPE_WEAPON", 15, "Daggers"])})
-own = run("bag mode, dagger subtype from the item", {"0 7": DAGGER}, {16: SWORD})
-assert "/equipslot [noequipped:Daggers] 16 0 7" in own["WS Backstab"]
-assert "/equipslot [equipped:Daggers] 16 0 7" in own["WS Sinister"]
-assert all("Dagger]" not in body for body in own.values())
-g.state.instant = lua.table()
 assert "[noequipped:Dagger] 16 0 7" in run("no item data: the API name", {"0 7": DAGGER}, {16: SWORD})["WS Backstab"]
-g.daggerType = "Daggers"
+g.itemSubtype = "Daggers"
 
 # adoptSword: a one-hand non-dagger weapon equipped by hand becomes the sword.
 NEW, AXE2H, DAGGER2 = 300, 301, 302
