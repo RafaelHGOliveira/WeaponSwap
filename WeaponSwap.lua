@@ -31,6 +31,7 @@ local ROLES = { "dagger", "sword" }
 local EMPTY_ICON = "Interface\\PaperDoll\\UI-PaperDoll-Slot-MainHand"
 
 local GetItemInfo = GetItemInfo or C_Item.GetItemInfo
+local GetItemInfoInstant = GetItemInfoInstant or C_Item.GetItemInfoInstant
 local GetItemIcon = GetItemIcon or C_Item.GetItemIconByID
 
 -- Text the player reads: the English string is the key. Locales/<locale>.lua fills ns.L on
@@ -225,6 +226,19 @@ local MAX_MACRO_BYTES = 255
 local WEAPON_CLASS, DAGGER_SUBCLASS = 2, 15
 local GetItemSubClassInfo = (C_Item and C_Item.GetItemSubClassInfo) or GetItemSubClassInfo
 
+-- The text [equipped:...] compares is the item's subtype: 1.8.0 wrote "Daggers" and it matched
+-- on enUS. 1.9.0 took GetItemSubClassInfo(2, 15) instead, and on enUS every press of WS Backstab
+-- then swapped dagger and sword back and forth (two CurseForge comments, 2026-12-19/20): the
+-- condition never matched, so it is not the same text (DB2 ItemSubClass has DisplayName "Dagger",
+-- VerboseName "Daggers"). The saved dagger's own subtype is the text the game compares, in any
+-- language; the API is the fallback while no dagger is saved.
+local function daggerSubtype()
+  local id = WeaponSwapDB.dagger
+  local subType = id and GetItemInfoInstant and select(3, GetItemInfoInstant(id))
+  if subType and subType ~= "" then return subType end
+  return GetItemSubClassInfo and GetItemSubClassInfo(WEAPON_CLASS, DAGGER_SUBCLASS)
+end
+
 -- Pick Pocket before Ambush, on one press: it has no global cooldown, and the debug log
 -- (2026-11-16) shows "/cast Pick Pocket" + "/cast Sap" landing both on the same press.
 -- Ambush still needs you behind the target, Pick Pocket does not. [nocombat] skips it
@@ -250,7 +264,7 @@ local function macroBody(m, slot, names)
   if not m.fallback then
     -- A body with no swap: only its spell names are filled in below.
   elseif slot then
-    local daggerType = GetItemSubClassInfo and GetItemSubClassInfo(WEAPON_CLASS, DAGGER_SUBCLASS)
+    local daggerType = daggerSubtype()
     if not daggerType or daggerType == "" then return nil, L["dagger subclass name unavailable"] end
     local condition = m.fallback == "dagger" and "noequipped" or "equipped"
     swap = format("/equipslot [%s:%s] %d %s", condition, daggerType, MAIN_HAND, slot)
@@ -438,7 +452,6 @@ end
 
 -- A one-hand weapon other than a dagger put in the main hand, not by WeaponSwap (its
 -- swaps only put the saved weapons there), becomes the sword. 2 = weapon, 15 = dagger.
-local GetItemInfoInstant = GetItemInfoInstant or C_Item.GetItemInfoInstant
 local ONE_HAND = { INVTYPE_WEAPON = true, INVTYPE_WEAPONMAINHAND = true }
 function adoptSword()
   local id = GetInventoryItemID("player", MAIN_HAND)

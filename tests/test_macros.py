@@ -59,7 +59,7 @@ C_Item = {
   EquipItemByName = function() end,
   GetItemInfoInstant = function(id)
     local t = state.instant[id]
-    if t then return id, nil, nil, t[1], nil, 2, t[2] end
+    if t then return id, nil, t[3], t[1], nil, 2, t[2] end
   end,
 }
 C_Spell = { GetSpellName = function(id) return spellNames[id] end }
@@ -285,6 +285,18 @@ g.state.create = False
 g.daggerType = None
 assert run("bag mode without a subclass name", {"0 7": DAGGER}, {16: SWORD}) == {}
 assert "WS Sword" in run("hand mode does not need a subclass name", {}, {16: DAGGER, 17: SWORD})
+g.daggerType = "Daggers"
+
+# The condition takes the saved dagger's own subtype, not the subclass API: with the API's
+# "Dagger" in [noequipped:...], 1.9.0's WS Backstab swapped dagger and sword on every press.
+g.daggerType = "Dagger"
+g.state.instant = lua.table_from({DAGGER: lua.table_from(["INVTYPE_WEAPON", 15, "Daggers"])})
+own = run("bag mode, dagger subtype from the item", {"0 7": DAGGER}, {16: SWORD})
+assert "/equipslot [noequipped:Daggers] 16 0 7" in own["WS Backstab"]
+assert "/equipslot [equipped:Daggers] 16 0 7" in own["WS Sinister"]
+assert all("Dagger]" not in body for body in own.values())
+g.state.instant = lua.table()
+assert "[noequipped:Dagger] 16 0 7" in run("no item data: the API name", {"0 7": DAGGER}, {16: SWORD})["WS Backstab"]
 g.daggerType = "Daggers"
 
 # adoptSword: a one-hand non-dagger weapon equipped by hand becomes the sword.
