@@ -228,10 +228,10 @@ local GetItemSubClassInfo = (C_Item and C_Item.GetItemSubClassInfo) or GetItemSu
 
 -- The text [equipped:...] compares is the item's subtype: 1.8.0 wrote "Daggers" and it matched
 -- on enUS. 1.9.0 took GetItemSubClassInfo(2, 15) instead, and on enUS every press of WS Backstab
--- then swapped dagger and sword back and forth (two CurseForge comments, 2026-12-19/20): the
--- condition never matched, so it is not the same text (DB2 ItemSubClass has DisplayName "Dagger",
--- VerboseName "Daggers"). The saved dagger's own subtype is the text the game compares, in any
--- language; the API is the fallback while no dagger is saved.
+-- then swapped dagger and sword back and forth (two CurseForge comments, 2026-12-19/20), as if the
+-- condition never matched. Inferred, not seen in game: the API returns other text (DB2 ItemSubClass
+-- has DisplayName "Dagger", VerboseName "Daggers"). The saved dagger's own subtype is the text the
+-- game compares, in any language; the API is the fallback while no dagger is saved.
 local function daggerSubtype()
   local id = WeaponSwapDB.dagger
   local subType = id and GetItemInfoInstant and select(3, GetItemInfoInstant(id))
