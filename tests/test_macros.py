@@ -30,7 +30,9 @@ SPELL_NAMES = {
 STUBS = r"""
 format, tinsert, tremove, strmatch = string.format, table.insert, table.remove, string.match
 date = os.date
-function GetTime() return 0 end
+function GetTime() return state.now or 0 end
+function UnitCreatureType() return state.creature end
+function UseAction() end
 function GetBuildInfo() return "1.60.1", "71139", "", INTERFACE or 16001 end
 NUM_BAG_SLOTS = 4
 state = { bags = {}, inv = {}, combat = false, stealth = false, macros = {}, picked = {}, names = {}, instant = {} }
@@ -81,7 +83,10 @@ function CreateMacro(name, icon, body, perCharacter)
   edited[name] = body
   return 1
 end
-function hooksecurefunc() end
+hooks = {}
+function hooksecurefunc(owner, name, fn)
+  if fn then hooks[name] = fn else hooks[owner] = name end
+end
 SlashCmdList = {}
 UISpecialFrames = {}
 chat = {}
@@ -497,6 +502,50 @@ g.handlers[1](None, "UPDATE_STEALTH")
 g.state.powerReads = 0
 g.handlers[1](None, "UNIT_POWER_FREQUENT")
 assert g.state.powerReads == 0 and not g.state.glow.shown
+
+# The opener log: on without /ws debug, only around stealth, capped, kept by the next login.
+opener_event, db = g.handlers[4], g.WeaponSwapDB
+db.debug = None
+db.dagger, g.state.now = DAGGER, 100
+g.state.inv = lua.table_from({16: DAGGER})
+
+
+def opener_lines():
+    return [] if db.openers is None else [line.split("] ", 1) for line in db.openers.values()]
+
+
+opener_event(None, "UNIT_SPELLCAST_SUCCEEDED", "player", "guid", 53)
+g.hooks.UseAction(1)
+assert opener_lines() == [], "nothing is logged out of stealth"
+g.state.stealth, g.state.creature = True, "Beast"
+opener_event(None, "UPDATE_STEALTH")
+opener_event(None, "UNIT_SPELLCAST_FAILED", "player", "guid", 921)
+opener_event(None, "UI_ERROR_MESSAGE", 1, "Invalid target")
+g.state.actionText = "WS Backstab"
+g.hooks.UseAction(1)
+# Ambush drops stealth before its own cast event, and with or without UPDATE_STEALTH in between.
+g.state.stealth = False
+opener_event(None, "UNIT_SPELLCAST_SUCCEEDED", "player", "guid", 8676)
+opener_event(None, "UPDATE_STEALTH")
+g.state.now = 101
+opener_event(None, "UNIT_SPELLCAST_SUCCEEDED", "player", "guid", 8676)
+g.state.now = 102
+opener_event(None, "UNIT_SPELLCAST_SUCCEEDED", "player", "guid", 53)
+assert [what for _, what in opener_lines()] == [
+    "failed 921 Pick Pocket", "error: Invalid target", "press WS Backstab",
+    "cast 8676 Ambush", "stealth ended", "cast 8676 Ambush"]
+assert opener_lines()[0][0].endswith("[nocombat stealth dagger target=Beast"), opener_lines()[0]
+on_event(None, "ADDON_LOADED", "WeaponSwap")
+assert len(opener_lines()) == 6, "a new session keeps the opener log"
+lua.execute("function issecretvalue(v) return v == 'hidden' end")
+g.state.stealth, g.state.creature = True, "hidden"
+opener_event(None, "UNIT_SPELLCAST_FAILED", "player", "guid", "hidden")
+assert opener_lines()[-1][0].endswith("target=<secret>") and opener_lines()[-1][1] == "failed <secret>"
+for _ in range(250):
+    opener_event(None, "UI_ERROR_MESSAGE", 1, "Out of range")
+assert len(opener_lines()) == 200
+lua.execute("issecretvalue = nil")
+g.state.stealth = False
 
 # Classic Era (1.15.x): Ghostly Strike does not open Ambush there, so no WS Ghostly.
 era = L.LuaRuntime(unpack_returned_tuples=True)

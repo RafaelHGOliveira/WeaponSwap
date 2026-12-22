@@ -848,6 +848,60 @@ debug:SetScript("OnEvent", function(_, event, a, b, c)
   end
 end)
 
+-- Opener log: always on, kept across sessions, the last lines only. It records what one press
+-- in stealth did (button, casts, failed casts, red errors, the target's creature type), which is
+-- the evidence for claims about the opener macros. `kb ws-log` prints it. No names are written.
+local OPENERS_MAX = 200
+local OPENER_TAIL = 1.5 -- seconds after stealth drops: the opener's own events may come late
+local wasStealthed, stealthEnd
+
+local function plain(value)
+  if issecretvalue and issecretvalue(value) then return "<secret>" end
+  return tostring(value)
+end
+
+local function logOpener(what)
+  if not WeaponSwapDB then return end
+  if not (IsStealthed() or wasStealthed or (stealthEnd and GetTime() - stealthEnd <= OPENER_TAIL)) then return end
+  local lines = WeaponSwapDB.openers or {}
+  WeaponSwapDB.openers = lines
+  tinsert(lines, format("%s %.2f [%s%s%s target=%s] %s", date("%Y-%m-%d %H:%M:%S"), GetTime(),
+    InCombatLockdown() and "combat" or "nocombat", IsStealthed() and " stealth" or "",
+    GetInventoryItemID("player", MAIN_HAND) == WeaponSwapDB.dagger and " dagger" or "",
+    plain(UnitCreatureType("target")), what))
+  while #lines > OPENERS_MAX do tremove(lines, 1) end
+end
+
+local openerEvents = CreateFrame("Frame")
+openerEvents:RegisterEvent("UPDATE_STEALTH")
+openerEvents:RegisterEvent("UI_ERROR_MESSAGE")
+openerEvents:RegisterUnitEvent("UNIT_SPELLCAST_SUCCEEDED", "player")
+openerEvents:RegisterUnitEvent("UNIT_SPELLCAST_FAILED", "player")
+openerEvents:SetScript("OnEvent", function(_, event, _, message, spellID)
+  if event == "UPDATE_STEALTH" then
+    if IsStealthed() then
+      wasStealthed = true
+    elseif wasStealthed then
+      wasStealthed, stealthEnd = nil, GetTime()
+      logOpener("stealth ended")
+    end
+  elseif event == "UI_ERROR_MESSAGE" then
+    logOpener("error: " .. plain(message))
+  else
+    local id = plain(spellID)
+    local name = id ~= "<secret>" and spellID and spellName(spellID)
+    logOpener((event == "UNIT_SPELLCAST_FAILED" and "failed " or "cast ") .. id .. (name and " " .. plain(name) or ""))
+  end
+end)
+
+-- The hook runs after the button's macro, so a press can be listed after its own casts. Not
+-- confirmed in game: that Forever's action buttons call UseAction.
+if UseAction then
+  hooksecurefunc("UseAction", function(slot)
+    if GetActionInfo(slot) == "macro" then logOpener("press " .. plain(GetActionText(slot))) end
+  end)
+end
+
 -- What the macros call (hooks run after the call and do not taint it).
 if C_Container and C_Container.UseContainerItem then
   hooksecurefunc(C_Container, "UseContainerItem", function(bag, slot)

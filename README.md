@@ -237,6 +237,10 @@ error text. It writes nothing to chat. Each login or `/reload` starts a fresh lo
 `WTF\Account\<account>\<realm>\<character>\SavedVariables\WeaponSwap.lua`. Paste them
 in an issue when something goes wrong.
 
+The same file always holds a short opener log, with Debug log off too: the last 200 macro
+presses, casts, failed casts and red errors in stealth or just after it, with the target's
+creature type and no names. It is kept from one session to the next.
+
 ## Compatibility
 
 Built and tested on WoW Forever (interface 16001) in November 2026. It assumes one

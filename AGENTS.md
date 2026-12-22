@@ -47,9 +47,11 @@ commits "Release X", tags, pushes, uploads the `git archive` zip to CurseForge, 
 GitHub release with the zip attached (Wago project `aNergB62` pulls it, the WowUp Hub installs the zip) and copies the files into the game. Before running anything heavy, check that the game is not
 running (see the global instructions).
 
-A change that rests on what a client API returns on Forever is released once the game has
-answered: add the expression to `PROBES` in KBExport and read `kb probe` (in the kb repo), or
-release only when Rafael says to go without it. 1.9.1 shipped a fix for a cause nobody had read in
+A change that rests on what a client API returns, or on what the game does with a macro line, is
+released once the game has answered, or when Rafael says to go without it. For an API, add the
+expression to `PROBES` in KBExport and read `kb probe` (in the kb repo). For a macro, Rafael
+plays the case and `/reload`s, and `kb ws-log` (stealth openers) or the Debug log shows it.
+1.9.1 shipped a fix for a cause nobody had read in
 game, and `kb probe` then ruled that cause out (`GetItemSubClassInfo` does return "Daggers").
 
 ## CurseForge description
@@ -69,13 +71,16 @@ await fetch('/_api/projects/description/1809071', {method: 'PUT', credentials: '
 ```
 
 The fetched length must match the pushed file (raw.githubusercontent.com caches for a few minutes).
-GET the same URL to read it back, then open https://www.curseforge.com/wow/addons/rogue-weaponswap:
+GET the same URL until the new text comes back (the first read can still be the old one), then open https://www.curseforge.com/wow/addons/rogue-weaponswap:
 the headings, lists, table and images render, with no literal tags. The comments are on its
 `/comments` page, readable from the same browser.
 
-## Debug log
+## Logs
 
-Ask Rafael to tick Debug log, reproduce the problem and `/reload`, then read the log
+The opener log is always on (stealth and 1.5 s after it, last 200 lines, kept across sessions):
+`python -m kb ws-log Eraluna` in the kb repo prints it as of the last `/reload` or logout.
+
+For anything else, ask Rafael to tick Debug log, reproduce the problem and `/reload`, then read the log
 yourself:
 `C:\Program Files (x86)\World of Warcraft\_forever_\WTF\Account\*\*\<character>\SavedVariables\WeaponSwap.lua`.
 
@@ -85,3 +90,7 @@ What Forever allows and blocks (equipping in combat, `/use` vs `/equipslot`, a f
 `/cast` stopping the macro, energy as a secret value) is written in the comments at the
 top of `WeaponSwap.lua`, above `MACROS` and above the energy glow, each with the date of
 the debug log that showed it. Read them before changing a macro.
+
+Every claim about what the game does with a macro, in a comment, the README, `docs/` or a
+changelog, cites its evidence (date, and log or player report) or says "not confirmed in game".
+A review checks this, and that the README and `docs/` agree with those comments.
