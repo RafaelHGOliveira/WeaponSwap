@@ -42,7 +42,7 @@ with the CurseForge app, or by hand:
 
 1. Type `/ws` to open the window.
 2. Drag your dagger onto the top slot and your sword onto the bottom one.
-3. Click Create / update. This creates eight character macros.
+3. Click Create / update. This creates nine character macros.
 4. Drag the macro icons next to the button onto your action bar.
 5. Tick the automatic swaps you want.
 
@@ -52,7 +52,7 @@ with the CurseForge app, or by hand:
 │       Edward's Knife                        │
 │ [S]  Sword                                  │
 │       Vileblood Scimitar                    │
-│ [Create/update] [B][A][G][S][SS][H][SD][GS] │
+│ [Create/upd] [B][A][G][S][SS][H][SD][E][GS] │
 │ ☑ Dagger when entering stealth              │
 │ ☑ Sword when leaving stealth                │
 │ ☑ Sword when combat ends                    │
@@ -80,10 +80,11 @@ Left-click a slot to equip that weapon, right-click to clear it.
 | WS Sinister | Sinister Strike, then puts the sword back if the dagger is in |
 | WS Hemorrhage | Hemorrhage, then puts the sword back if the dagger is in |
 | WS Slice | Slice and Dice, then puts the sword back if the dagger is in |
+| WS Eviscerate | Eviscerate, then puts the sword back if the dagger is in |
 | WS Sword | puts the sword back |
 | WS Ghostly | out of stealth, Ghostly Strike and puts the dagger in, then Ambush on the next press; in stealth, Ambush |
 
-All eight work in combat. Garrote, Sinister Strike, Hemorrhage and Slice and Dice do not need a dagger, so
+All nine work in combat. Garrote, Sinister Strike, Hemorrhage, Slice and Dice and Eviscerate do not need a dagger, so
 those macros hit first and swap after, on the same press. Backstab and Ambush need the
 dagger first. If the sword is in, the first press swaps and starts the global
 cooldown, and the next press hits.
@@ -98,7 +99,7 @@ With "/startattack in the strike macros" ticked, WS Backstab, WS Sinister, WS He
 and WS Ghostly start auto attack before the strike, so auto attack starts even when the
 strike fails for lack of energy, or Backstab because you are not behind the target. WS
 Backstab and WS Ghostly do it only out of stealth (`/startattack [nostealth]`): in stealth
-they cast Ambush, and a swing would break stealth first. WS Slice has none: you use it
+they cast Ambush, and a swing would break stealth first. WS Slice and WS Eviscerate have none: you use them
 mid-fight, with auto attack already on. Hemorrhage hits harder with a dagger on Forever (145% weapon damage instead of
 100%, Wowhead tooltip), but by default WS Hemorrhage still puts the sword back, like WS
 Sinister. The "WS Hemorrhage: dagger in first" option changes that.
@@ -203,6 +204,13 @@ Putting the off-hand dagger in the main hand swaps the two hands: the sword goes
 off hand. WS Sinister and WS Sword equip the sword by name the same way, which swaps
 them back. The automatic swaps and the window's left-click swap the hands too.
 
+### A second dagger in the off hand
+
+`[equipped:Daggers]` looks at both hands, so with a dagger that stays in the off hand it is
+always true. The macros then test the other weapon's type instead, for example
+`/equipslot [noequipped:One-Handed Swords] 16 0 7` in WS Sinister. The addon picks the
+condition again whenever your weapons change, out of combat.
+
 ## Works with Rogue Poison
 
 [Rogue Poison](https://github.com/RafaelHGOliveira/RoguePoison) is a companion addon. When a weapon has no poison, it shows a bar at the
@@ -231,7 +239,7 @@ in an issue when something goes wrong.
 ## Compatibility
 
 Built and tested on WoW Forever (interface 16001) in November 2026. It assumes one
-dagger and one or two swords: the weapon not in the main hand waits in the bags, or
+dagger and one or two swords, or a second dagger for the off hand: the weapon not in the main hand waits in the bags, or
 the dagger and the sword sit one in each hand. Other Classic clients may work after bumping the interface number in the
 `.toc`, but the combat rules above were only checked on Forever.
 

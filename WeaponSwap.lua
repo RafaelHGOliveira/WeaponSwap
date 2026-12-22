@@ -161,6 +161,8 @@ local MACROS = {
     alts = { { key = "hemoDagger", fallback = "dagger", startAttack = true, riposte = true,
       body = "#showtooltip {16511}\n{swap}\n/cast {16511}" } } },
   { name = "WS Slice", body = "#showtooltip {5171}\n/cast {5171}\n{swap}", fallback = "sword" },
+  -- Asked by a CurseForge user (2026-12-20).
+  { name = "WS Eviscerate", body = "#showtooltip {2098}\n/cast {2098}\n{swap}", fallback = "sword" },
   -- Out of stealth: Ghostly Strike lets the next Ambush skip Stealth (7 s). Macro conditionals
   -- cannot see the buff, so a cast sequence does it: Ghostly Strike, then Ambush, back to
   -- Ghostly Strike after 7 s without a press. Ghostly Strike comes before the swap, like
@@ -226,17 +228,37 @@ local MAX_MACRO_BYTES = 255
 local WEAPON_CLASS, DAGGER_SUBCLASS = 2, 15
 local GetItemSubClassInfo = (C_Item and C_Item.GetItemSubClassInfo) or GetItemSubClassInfo
 
--- The text [equipped:...] compares is the item's subtype: 1.8.0 wrote "Daggers" and it matched
--- on enUS. 1.9.0 took GetItemSubClassInfo(2, 15) instead, and on enUS every press of WS Backstab
--- then swapped dagger and sword back and forth (two CurseForge comments, 2026-12-19/20), as if the
--- condition never matched. Inferred, not seen in game: the API returns other text (DB2 ItemSubClass
--- has DisplayName "Dagger", VerboseName "Daggers"). The saved dagger's own subtype is the text the
--- game compares, in any language; the API is the fallback while no dagger is saved.
-local function daggerSubtype()
-  local id = WeaponSwapDB.dagger
+-- The text [equipped:...] compares is the item's subtype, in the client's language. The subclass
+-- API is the fallback while no dagger is saved; on enUS it returns the same "Daggers" (kb probe,
+-- 2026-12-20), so 1.9.1, which stopped asking it first, changed nothing there.
+local function itemSubtype(id)
   local subType = id and GetItemInfoInstant and select(3, GetItemInfoInstant(id))
   if subType and subType ~= "" then return subType end
-  return GetItemSubClassInfo and GetItemSubClassInfo(WEAPON_CLASS, DAGGER_SUBCLASS)
+end
+
+local function daggerSubtype()
+  return itemSubtype(WeaponSwapDB.dagger)
+    or (GetItemSubClassInfo and GetItemSubClassInfo(WEAPON_CLASS, DAGGER_SUBCLASS))
+end
+
+-- The condition under which a macro swaps to put `role` in the main hand from the bag slot.
+-- [equipped:...] looks at both hands, so it has to name a type the off hand does not hold.
+-- With another dagger in the off hand [equipped:Daggers] is always true: WS Sinister swapped
+-- dagger and sword on every press and WS Backstab never drew the dagger (probably the two
+-- CurseForge comments of 2026-12-19/20; the setup is replayed in tests/test_macros.py). Then
+-- the macros test the other weapon's type instead: the one in the main hand while the dagger
+-- waits in the bags, else the saved sword.
+local function swapCondition(role)
+  local dagger = daggerSubtype()
+  if not dagger or dagger == "" then return end
+  if itemSubtype(GetInventoryItemID("player", 17)) == dagger then
+    local other = findInBags(WeaponSwapDB.dagger) and itemSubtype(GetInventoryItemID("player", MAIN_HAND))
+    if not other or other == dagger then other = itemSubtype(WeaponSwapDB.sword) end
+    if other and other ~= dagger then
+      return (role == "dagger" and "equipped:" or "noequipped:") .. other
+    end
+  end
+  return (role == "dagger" and "noequipped:" or "equipped:") .. dagger
 end
 
 -- Pick Pocket before Ambush, on one press: it has no global cooldown, and the debug log
@@ -264,10 +286,9 @@ local function macroBody(m, slot, names)
   if not m.fallback then
     -- A body with no swap: only its spell names are filled in below.
   elseif slot then
-    local daggerType = daggerSubtype()
-    if not daggerType or daggerType == "" then return nil, L["dagger subclass name unavailable"] end
-    local condition = m.fallback == "dagger" and "noequipped" or "equipped"
-    swap = format("/equipslot [%s:%s] %d %s", condition, daggerType, MAIN_HAND, slot)
+    local condition = swapCondition(m.fallback)
+    if not condition then return nil, L["dagger subclass name unavailable"] end
+    swap = format("/equipslot [%s] %d %s", condition, MAIN_HAND, slot)
   elseif name then
     -- One weapon per hand: the dagger condition would match either hand.
     swap, byName = format("/equipslot %d %s", MAIN_HAND, name), true
@@ -474,7 +495,7 @@ end
 
 local function buildWindow()
   window = CreateFrame("Frame", "WeaponSwapFrame", UIParent, "BasicFrameTemplateWithInset")
-  window:SetSize(390, 460) -- room for the row of eight macro icons and twelve options
+  window:SetSize(420, 460) -- room for the row of nine macro icons and twelve options
   window:SetPoint("CENTER")
   window:Hide() -- frames start shown; /ws toggles it right after building
   window:SetMovable(true)
@@ -595,6 +616,7 @@ local ENERGY = Enum and Enum.PowerType and Enum.PowerType.Energy or 3
 local BAR_PREFIXES = { "ActionButton", "MultiBarBottomLeftButton", "MultiBarBottomRightButton",
   "MultiBarRightButton", "MultiBarLeftButton", "MultiBar5Button", "MultiBar6Button", "MultiBar7Button" }
 local glows = {} -- button -> status bar
+local lit = {} -- the bars shown now, the only ones an energy tick has to feed
 local glowBroken -- set when the game refuses, so it fails once instead of every tick
 
 local function energyCost(ranks)
@@ -639,23 +661,30 @@ local function updateGlow(button, bar)
   if not cost or not WeaponSwapDB or GetInventoryItemID("player", MAIN_HAND) == WeaponSwapDB.dagger
       or (ranks == AMBUSH and not IsStealthed()) then
     bar:Hide()
+    lit[bar] = nil
     return
   end
   bar:SetMinMaxValues(cost - 1, cost)
   bar:SetValue(UnitPower("player", ENERGY))
   bar:Show()
+  lit[bar] = true
 end
 
-local function updateGlows()
+local function updateAllGlows()
+  for button, bar in pairs(glows) do updateGlow(button, bar) end
+end
+
+local function updateEnergy()
+  for bar in pairs(lit) do bar:SetValue(UnitPower("player", ENERGY)) end
+end
+
+local function updateGlows(update)
   if glowBroken then return end
-  for button, bar in pairs(glows) do
-    local ok, err = pcall(updateGlow, button, bar)
-    if not ok then
-      glowBroken = true
-      for _, b in pairs(glows) do b:Hide() end
-      log("energy glow disabled: %s", tostring(err))
-      return
-    end
+  local ok, err = pcall(update)
+  if not ok then
+    glowBroken = true
+    for _, b in pairs(glows) do b:Hide() end
+    log("energy glow disabled: %s", tostring(err))
   end
 end
 
@@ -668,9 +697,15 @@ glowEvents:RegisterEvent("UPDATE_STEALTH")
 glowEvents:RegisterEvent("ACTIONBAR_SLOT_CHANGED")
 glowEvents:RegisterEvent("ACTIONBAR_PAGE_CHANGED")
 glowEvents:RegisterEvent("UPDATE_BONUS_ACTIONBAR")
-glowEvents:SetScript("OnEvent", function(_, event)
-  if event == "PLAYER_LOGIN" then createGlows() end
-  updateGlows()
+glowEvents:SetScript("OnEvent", function(self, event)
+  if event == "PLAYER_LOGIN" then
+    if select(2, UnitClass("player")) ~= "ROGUE" then
+      self:UnregisterAllEvents()
+      return
+    end
+    createGlows()
+  end
+  updateGlows(event == "UNIT_POWER_FREQUENT" and updateEnergy or updateAllGlows)
 end)
 
 -- Slash command ----------------------------------------------------------------

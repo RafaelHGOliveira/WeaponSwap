@@ -49,8 +49,8 @@ running (see the global instructions).
 
 A change that rests on what a client API returns on Forever is released once the game has
 answered: add the expression to `PROBES` in KBExport and read `kb probe` (in the kb repo), or
-release only when Rafael says to go without it. 1.9.0 shipped `GetItemSubClassInfo` unread, and
-every press of WS Backstab swapped the weapons.
+release only when Rafael says to go without it. 1.9.1 shipped a fix for a cause nobody had read in
+game, and `kb probe` then ruled that cause out (`GetItemSubClassInfo` does return "Daggers").
 
 ## CurseForge description
 

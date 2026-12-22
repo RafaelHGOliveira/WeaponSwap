@@ -7,12 +7,13 @@ On WoW Forever, Backstab and Ambush need a dagger in the main hand. Rogue Weapon
 ## At a glance
 
 - **Opener macros:** WS Backstab and WS Ambush put the dagger in, then strike. WS Ghostly opens out of stealth with Ghostly Strike, then Ambush.
-- **Swap back on the hit:** WS Garrote, WS Sinister, WS Hemorrhage and WS Slice use Garrote, Sinister Strike, Hemorrhage or Slice and Dice and put the sword back on the same press. One checkbox adds `/startattack` to WS Sinister, WS Hemorrhage and, out of stealth, WS Backstab and WS Ghostly.
+- **Swap back on the hit:** WS Garrote, WS Sinister, WS Hemorrhage, WS Slice and WS Eviscerate use Garrote, Sinister Strike, Hemorrhage, Slice and Dice or Eviscerate and put the sword back on the same press. One checkbox adds `/startattack` to WS Sinister, WS Hemorrhage and, out of stealth, WS Backstab and WS Ghostly.
 - **More options, off by default:** WS Ghostly becomes Ghostly Strike alone, for solo play where the target faces you and Ambush cannot land, or Ghostly Strike then Garrote (with Dirty Deeds, from the front). A sword you equip by hand becomes the saved sword. WS Sinister and WS Hemorrhage cast Riposte before their strike. WS Hemorrhage puts the dagger in first, for 145% weapon damage.
 - **Works in combat:** the macros use the game's own `/equipslot`, which Forever allows in combat.
 - **Automatic swaps out of combat:** dagger when you stealth, sword after the opener, when stealth drops, or when the fight ends. Each one is a checkbox.
 - **Two identical swords:** a main-hand and an off-hand copy of the same sword are fine. The macros pick the copy in your bags, never the one in your off hand.
 - **Sword and dagger in both hands:** with the sword in the main hand and the dagger in the off hand, the macros swap your hands instead.
+- **Two daggers and a sword:** keep a second dagger in the off hand while the main hand swaps between the other dagger and the sword.
 - **Any client language:** the macros use your client's own spell names. The window and chat text are translated into German, Spanish, French, Korean, Brazilian Portuguese, Russian and Chinese (Simplified and Traditional). The translations are machine-made: corrections are welcome on GitHub.
 - **Debug log:** one checkbox records swaps, casts and error messages, for bug reports.
 
@@ -20,7 +21,7 @@ On WoW Forever, Backstab and Ambush need a dagger in the main hand. Rogue Weapon
 
 1. Type `/ws` to open the window.
 2. Drag your dagger onto the top slot and your sword onto the bottom one.
-3. Click **Create / update**. This creates eight character macros.
+3. Click **Create / update**. This creates nine character macros.
 4. Drag the macro icons from the window onto your action bar.
 5. Tick the automatic swaps you want.
 
@@ -36,6 +37,7 @@ The macros keep themselves up to date. When your bags change or you drag in a ne
 | WS Sinister | Sinister Strike, then sword back if the dagger is in |
 | WS Hemorrhage | Hemorrhage, then sword back if the dagger is in |
 | WS Slice | Slice and Dice, then sword back if the dagger is in |
+| WS Eviscerate | Eviscerate, then sword back if the dagger is in |
 | WS Sword | sword back |
 | WS Ghostly | out of stealth: Ghostly Strike and dagger in, then Ambush on the next press |
 

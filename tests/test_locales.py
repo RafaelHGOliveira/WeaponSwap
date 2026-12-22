@@ -35,8 +35,9 @@ SETUPS = {  # title: (bags, inventory)
     "bag, dagger in hand": ({"1 3": base.SWORD}, {16: base.DAGGER, 17: base.SWORD}),
     "one in each hand": ({}, {16: base.SWORD, 17: base.DAGGER}),
     "nothing in the bags": ({}, {16: base.SWORD}),
+    "bag, another dagger in the off hand": ({"0 7": base.DAGGER}, {16: base.SWORD, 17: base.DAGGER2}),
 }
-MACROS = 8
+MACROS = 9
 toc = (ROOT / "WeaponSwap.toc").read_text(encoding="utf-8")
 
 
@@ -101,6 +102,8 @@ def check(locale):
     assert said("macros ready. Drag them from the window to your action bar."), f"{locale}: the button's chat line is not translated"
     g.state.create = False
     longest = 0
+    g.state.instant = lua.table_from({base.DAGGER2: lua.table_from(["INVTYPE_WEAPON", 15, names["dagger"]]),
+                                      base.SWORD: lua.table_from(["INVTYPE_WEAPON", 7, names["sword"]])})
     # The subclass API may return either name; the macros must still name the item's subtype.
     for dagger in {names["dagger"], names.get("dagger_display", names["dagger"])}:
         g.daggerType = dagger
@@ -113,7 +116,8 @@ def check(locale):
             g.handlers[2](None, "BAG_UPDATE_DELAYED")
             bodies = {n: g.edited[n] for n in g.edited}
             assert len(bodies) == MACROS, f"{locale}, {title}, {ticked}: only {sorted(bodies)} were written"
-            base.check_conditions(bodies, names["dagger"], f"{locale}, API {dagger!r}, {title}: ")
+            tested = names["sword"] if inv.get(17) == base.DAGGER2 else names["dagger"]
+            base.check_conditions(bodies, tested, f"{locale}, API {dagger!r}, {title}: ")
             for name, body in bodies.items():
                 size = len(body.encode("utf-8"))
                 assert size <= 255 and "{" not in body, f"{locale}, {title}: {name} is {size} bytes\n{body}"

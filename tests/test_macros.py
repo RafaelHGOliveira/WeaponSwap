@@ -25,7 +25,7 @@ DAGGER, SWORD = 100, 200
 SPELL_NAMES = {
     53: "Backstab", 703: "Garrote", 921: "Pick Pocket", 1752: "Sinister Strike",
     5171: "Slice and Dice", 8676: "Ambush", 14251: "Riposte",
-    14278: "Ghostly Strike", 16511: "Hemorrhage",
+    14278: "Ghostly Strike", 16511: "Hemorrhage", 2098: "Eviscerate",
 }
 STUBS = r"""
 format, tinsert, tremove, strmatch = string.format, table.insert, table.remove, string.match
@@ -42,6 +42,7 @@ function GetInventoryItemLink() return nil end
 function GetInventoryItemID(_, slot) return state.inv[slot] end
 function PickupInventoryItem(slot) tinsert(state.picked, "inv " .. slot) end
 function UnitIsDeadOrGhost() return false end
+function UnitClass() return "Rogue", state.class or "ROGUE" end
 function GetCursorInfo() end
 C_Container = {
   GetContainerNumSlots = function(bag) return 16 end,
@@ -67,8 +68,8 @@ C_Item = {
 C_Spell = { GetSpellName = function(id) return spellNames[id] end }
 C_SpellBook = { IsSpellKnown = function(id) return state.known and state.known[id] end }
 -- itemSubtype: the dagger's subtype, the text [equipped:...] compares in game (1.8.0's "Daggers"
--- matched on enUS). daggerType: what the subclass API returns, not seen in game; the singular
--- DisplayName here, the answer that would explain 1.9.0 swapping on every press.
+-- matched on enUS). daggerType: what the subclass API returns. In game it is "Daggers" too (enUS,
+-- kb probe 2026-12-20); the singular DisplayName here shows the macros do not depend on it.
 itemSubtype = "Daggers"
 daggerType = "Dagger"
 function GetMacroIndexByName(name) return state.create and 0 or 1 end
@@ -128,7 +129,7 @@ def check_conditions(bodies, subtype, where=""):
             assert text == subtype, f"{where}{name}: [equipped:{text}] never matches a dagger ({subtype!r})\n{body}"
 
 
-def run(title, bags, inv, names=True, opts=()):
+def run(title, bags, inv, names=True, opts=(), subtype=None):
     st = g.state
     st.bags = lua.table_from(bags)
     st.inv = lua.table_from(inv)
@@ -148,7 +149,7 @@ def run(title, bags, inv, names=True, opts=()):
         assert "%s" not in body and "{" not in body, name
     bodies = {n: g.edited[n] for n in g.edited}
     if g.itemSubtype:
-        check_conditions(bodies, g.itemSubtype, f"{title}: ")
+        check_conditions(bodies, subtype or g.itemSubtype, f"{title}: ")
     return bodies
 
 
@@ -184,6 +185,42 @@ assert len(list(g.edited)) == 0, "unrelated item must not rewrite"
 on_event(None, "GET_ITEM_INFO_RECEIVED", DAGGER)
 assert g.edited["WS Ambush"].startswith("#showtooltip Ambush\n/equipslot 16 Edward's Knife")
 
+
+# What the main hand holds after each of four presses in one fight (the addon rewrites nothing in
+# combat). [equipped:X] is true when either hand holds a weapon of subtype X, as in the game.
+DAGGER2, SWORD2, MACE = 101, 201, 210
+SUBTYPES = {DAGGER: "Daggers", DAGGER2: "Daggers", SWORD: "One-Handed Swords", SWORD2: "One-Handed Swords",
+            MACE: "One-Handed Maces"}
+SWAP = re.compile(r"/equipslot \[(no)?equipped:([^\]]+)\] 16 (\d+ \d+)")
+
+
+def presses(macro, bags, inv, subtype):
+    g.state.instant = lua.table_from({i: lua.table_from(["INVTYPE_WEAPON", 15 if s == "Daggers" else 7, s])
+                                      for i, s in SUBTYPES.items()})
+    body = run(f"{macro} presses, {bags}, {inv}", bags, inv, subtype=subtype)[macro]
+    g.state.instant = lua.table()
+    bags, inv, seen = dict(bags), dict(inv), []
+    no, kind, slot = SWAP.search(body).groups()
+    for _ in range(4):
+        if (kind in {SUBTYPES[i] for i in inv.values()}) != bool(no):
+            bags[slot], inv[16] = inv[16], bags[slot]
+        seen.append(inv[16])
+    return seen
+
+
+for bags, inv, other, subtype in (
+    ({"0 7": DAGGER}, {16: SWORD, 17: SWORD2}, SWORD, "Daggers"),
+    ({"0 7": SWORD}, {16: DAGGER, 17: SWORD2}, SWORD, "Daggers"),
+    # A second dagger in the off hand: up to 1.9.1 WS Sinister swapped on every press here.
+    ({"0 7": DAGGER}, {16: SWORD, 17: DAGGER2}, SWORD, "One-Handed Swords"),
+    ({"0 7": SWORD}, {16: DAGGER, 17: DAGGER2}, SWORD, "One-Handed Swords"),
+    ({"0 7": DAGGER}, {16: SWORD, 17: DAGGER}, SWORD, "One-Handed Swords"),  # two copies of one dagger
+    ({"0 7": DAGGER}, {16: MACE, 17: DAGGER2}, MACE, "One-Handed Maces"),  # not the saved sword
+):
+    assert presses("WS Backstab", bags, inv, subtype) == [DAGGER] * 4, (bags, inv)
+    for macro in ("WS Sinister", "WS Eviscerate", "WS Sword"):
+        assert presses(macro, bags, inv, subtype) == [other] * 4, (macro, bags, inv)
+assert bag_sword["WS Eviscerate"] == "#showtooltip Eviscerate\n/cast Eviscerate\n/equipslot [equipped:Daggers] 16 0 7"
 
 none = run("nothing in bags, dagger not equipped: /ws fallback", {}, {16: SWORD})
 assert "/ws dagger" in none["WS Ambush"]
@@ -240,7 +277,7 @@ assert hn["WS Hemorrhage"] == "#showtooltip Hemorrhage\n/ws dagger\n/cast Hemorr
 g.spellNames = lua.table_from({
     53: "Удар в спину", 703: "Гаррота", 921: "Обшаривание карманов",
     1752: "Коварный удар", 5171: "Мясорубка", 8676: "Внезапный удар",
-    14251: "Ответный удар", 14278: "Призрачный удар", 16511: "Кровоизлияние",
+    14251: "Ответный удар", 14278: "Призрачный удар", 16511: "Кровоизлияние", 2098: "Потрошение",
 })
 g.daggerType, g.itemSubtype = "Кинжал", "Кинжалы"
 ru_gg = run("localized ghostlyGarrote: no swap, names still filled in", {"0 7": DAGGER}, {16: SWORD}, opts=("ghostlyGarrote",))
@@ -311,15 +348,15 @@ assert "[noequipped:Dagger] 16 0 7" in run("no item data: the API name", {"0 7":
 g.itemSubtype = "Daggers"
 
 # adoptSword: a one-hand non-dagger weapon equipped by hand becomes the sword.
-NEW, AXE2H, DAGGER2 = 300, 301, 302
+NEW, AXE2H, DAGGER3 = 300, 301, 302
 g.state.instant = lua.table_from({NEW: lua.table_from(["INVTYPE_WEAPONMAINHAND", 7]),
                                   AXE2H: lua.table_from(["INVTYPE_2HWEAPON", 1]),
-                                  DAGGER2: lua.table_from(["INVTYPE_WEAPON", 15])})
+                                  DAGGER3: lua.table_from(["INVTYPE_WEAPON", 15])})
 g.state.inv = lua.table_from({16: NEW})
 on_event(None, "PLAYER_EQUIPMENT_CHANGED", 16)
 assert g.WeaponSwapDB.sword == SWORD, "off by default"
 g.WeaponSwapDB.adoptSword = True
-for other in (AXE2H, DAGGER2):
+for other in (AXE2H, DAGGER3):
     g.state.inv = lua.table_from({16: other})
     on_event(None, "PLAYER_EQUIPMENT_CHANGED", 16)
     assert g.WeaponSwapDB.sword == SWORD, other
@@ -388,7 +425,7 @@ end
 ActionButton1 = { action = 1, icon = {}, GetFrameLevel = function() return 1 end }
 function GetActionInfo() return "macro" end
 function GetActionText() return state.actionText end
-function UnitPower() return 60 end
+function UnitPower() state.powerReads = (state.powerReads or 0) + 1; return 60 end
 local CreateStubFrame = CreateFrame
 function CreateFrame(kind, ...)
   local frame = CreateStubFrame(kind, ...)
@@ -418,6 +455,15 @@ assert g.state.costID == 11269 and not g.state.glow.shown
 g.state.stealth = True
 g.handlers[1](None, "UPDATE_STEALTH")
 assert g.state.glow.shown
+# An energy tick feeds the shown glow without asking the button and the spell cost again.
+g.state.costID, g.state.powerReads = None, 0
+g.handlers[1](None, "UNIT_POWER_FREQUENT")
+assert g.state.costID is None and g.state.powerReads == 1
+g.state.stealth = False
+g.handlers[1](None, "UPDATE_STEALTH")
+g.state.powerReads = 0
+g.handlers[1](None, "UNIT_POWER_FREQUENT")
+assert g.state.powerReads == 0 and not g.state.glow.shown
 
 # Classic Era (1.15.x): Ghostly Strike does not open Ambush there, so no WS Ghostly.
 era = L.LuaRuntime(unpack_returned_tuples=True)
