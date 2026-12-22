@@ -146,8 +146,9 @@ local MACROS = {
   -- "must be in stealth", no Backstab), so the stealth check is a conditional, not a fallthrough.
   -- Its /startattack is [nostealth]: in stealth an auto attack swing would break it before Ambush.
   -- Its Pick Pocket (asked by a CurseForge user, 2026-12-21) is [stealth] for the same reason: a
-  -- failed one would stop the macro before Backstab.
-  { name = "WS Backstab", body = "#showtooltip\n{swap}\n/cast [stealth] {8676}; {53}", fallback = "dagger", startAttack = "[nostealth]", pickPocket = "[stealth,nocombat]" },
+  -- failed one could stop the macro before Backstab. Not confirmed in game: whether one that fails
+  -- in stealth (a beast, a target already robbed) stops Ambush, here and in WS Ambush / WS Garrote.
+  { name = "WS Backstab", body = "#showtooltip\n{swap}\n/cast [stealth] {8676}; {53}", fallback = "dagger", startAttack = "[nostealth]", pickPocket = "[stealth,nocombat]", shortTooltip = "{53}" },
   { name = "WS Ambush", body = "#showtooltip {8676}\n{swap}\n/cast {8676}", fallback = "dagger", pickPocket = true },
   -- Garrote needs no dagger (kb spell 703: stealthed and behind, damage from Attack Power), so
   -- it goes first and the sword comes back on the same press, like WS Sinister (Rafael, 2026-11-29).
@@ -272,13 +273,13 @@ local function macroBody(m, slot, names)
     if WeaponSwapDB[alt.key] then m = alt break end
   end
   local body, startAttack = m.body, m.startAttack
-  local namedTooltip
+  local pickLine -- the Pick Pocket line of a macro that also works without it
   if m.pickPocket and WeaponSwapDB.pickPocket then
     local cond = m.pickPocket == true and "[nocombat]" or m.pickPocket
     -- A bare #showtooltip shows the first /cast, which would now be Pick Pocket: name the strike.
-    local named, count = body:gsub("^#showtooltip(\n.-\n/cast )([^\n]+)", "#showtooltip %2%1%2")
-    body, namedTooltip = named, count > 0
+    body = body:gsub("^#showtooltip(\n.-\n/cast )([^\n]+)", "#showtooltip %2%1%2")
     body = body:gsub("\n/cast ", "\n/cast " .. cond .. " {921}\n/cast ", 1)
+    if m.shortTooltip then pickLine = "\n/cast " .. cond .. " {921}" end
   end
   if m.riposte and WeaponSwapDB.riposte then
     body = body:gsub("\n/cast ", "\n/cast {14251}\n/cast ", 1)
@@ -303,9 +304,20 @@ local function macroBody(m, slot, names)
     -- No weapon in the bags: /ws works out of combat only.
     swap = "/ws " .. m.fallback
   end
-  local function fill(swapLine)
+  -- The bodies to try, best first, when the names are too long: the strike's icon in stealth and
+  -- out of it, one fixed icon, the icon of the first /cast (Pick Pocket's in stealth), and last no
+  -- Pick Pocket at all, which costs less than losing the swap in combat to /ws.
+  local variants = { body }
+  if pickLine then
+    local bare = body:gsub("^#showtooltip[^\n]*", "#showtooltip")
+    local first, last = bare:find(pickLine, 1, true)
+    variants[2] = "#showtooltip " .. m.shortTooltip .. bare:sub(#"#showtooltip" + 1)
+    variants[3] = bare
+    variants[4] = bare:sub(1, first - 1) .. bare:sub(last + 1)
+  end
+  local function fill(template, swapLine)
     local missing
-    local text = body:gsub("{(%w+)}", function(token)
+    local text = template:gsub("{(%w+)}", function(token)
       if token == "swap" then return swapLine end
       local localized = spellName(tonumber(token))
       if not localized or localized == "" then missing = token end
@@ -314,19 +326,26 @@ local function macroBody(m, slot, names)
     if missing then return nil, format(L["spell name unavailable for %s"], missing) end
     return text
   end
-  local text, reason = fill(swap)
-  if not text then return nil, reason end
-  -- Lua string lengths count bytes. Never let the game truncate an equip or cast line.
-  if #text > MAX_MACRO_BYTES and namedTooltip then
-    -- Russian: the strike's names twice do not fit. In stealth the icon is Pick Pocket's then.
-    body = body:gsub("^#showtooltip[^\n]*", "#showtooltip")
-    text = fill(swap)
+  -- The first variant within the limit, else the last one. Lua string lengths count bytes: never
+  -- let the game truncate an equip or cast line.
+  local function fit(swapLine)
+    local text, reason
+    for i, template in ipairs(variants) do
+      text, reason = fill(template, swapLine)
+      if not text then return nil, reason end
+      if #text <= MAX_MACRO_BYTES then
+        return text, i == 4 and format(L["left Pick Pocket out to fit in %d bytes"], MAX_MACRO_BYTES) or nil
+      end
+    end
+    return text
   end
+  local text, reason = fit(swap)
+  if not text then return nil, reason end
   if #text > MAX_MACRO_BYTES and byName then
     -- A long item name (two bytes a letter in Cyrillic): swap through /ws, out of combat only.
     -- Leaving the old macro would keep a bag slot that may hold another weapon by now.
     reason = format(L["%s does not fit (%d bytes, limit %d), so it swaps out of combat only"], name, #text, MAX_MACRO_BYTES)
-    text = fill("/ws " .. m.fallback)
+    text = fit("/ws " .. m.fallback)
   end
   if #text > MAX_MACRO_BYTES then
     return nil, format(L["macro uses %d bytes (limit %d)"], #text, MAX_MACRO_BYTES)

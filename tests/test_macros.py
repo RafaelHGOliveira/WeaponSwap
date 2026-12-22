@@ -289,7 +289,7 @@ ru = run("localized spell names", {"0 7": DAGGER}, {16: SWORD},
 assert ru["WS Ambush"].endswith("/cast [nocombat] Обшаривание карманов\n/cast Внезапный удар")
 assert ru["WS Garrote"].startswith("#showtooltip Гаррота\n/cast [nocombat] Обшаривание карманов\n/cast Гаррота\n")
 assert ru["WS Backstab"].endswith("/startattack [nostealth]\n/cast [stealth,nocombat] Обшаривание карманов\n/cast [stealth] Внезапный удар; Удар в спину")
-assert ru["WS Backstab"].startswith("#showtooltip\n"), "the strike's names twice do not fit in 255 bytes"
+assert ru["WS Backstab"].startswith("#showtooltip Удар в спину\n"), "both names twice do not fit: one fixed icon"
 assert ru["WS Sinister"].startswith("#showtooltip Коварный удар\n/startattack\n/cast Ответный удар\n/cast Коварный удар\n")
 assert ru["WS Hemorrhage"].endswith("/startattack\n/cast Ответный удар\n/cast Кровоизлияние")
 assert ru["WS Slice"].startswith("#showtooltip Мясорубка\n/cast Мясорубка\n")
@@ -306,6 +306,30 @@ g.spellNames = lua.table_from(SPELL_NAMES)
 g.daggerType, g.itemSubtype = "Dagger", "Daggers"
 on_event(None, "SPELLS_CHANGED")
 assert g.edited["WS Ambush"].endswith("/cast [nocombat] Pick Pocket\n/cast Ambush")
+
+# WS Backstab with Pick Pocket and a longer and longer dagger name: first the icon gives way, then
+# Pick Pocket, and only then the swap in combat. /ws leaves room for the full body again.
+def backstab(name_bytes):
+    g.state.names[DAGGER] = "x" * name_bytes
+    g.edited, g.chat = lua.table(), lua.table()
+    on_event(None, "BAG_UPDATE_DELAYED")
+    return g.edited["WS Backstab"], [m for m in g.chat.values() if "WS Backstab: " in m]
+
+
+run("long dagger names", {}, {16: SWORD, 17: DAGGER}, opts=("pickPocket", "startAttack"))
+PICK = "/cast [stealth,nocombat] Pick Pocket\n"
+TAIL = f"/startattack [nostealth]\n{PICK}/cast [stealth] Ambush; Backstab"
+FULL = "#showtooltip [stealth] Ambush; Backstab\n"
+for head, tail, warned in ((FULL, TAIL, False), ("#showtooltip Backstab\n", TAIL, False), ("#showtooltip\n", TAIL, False),
+                           ("#showtooltip\n", TAIL.replace(PICK, ""), True)):
+    longest = 255 - len(f"{head}/equipslot 16 \n{tail}")
+    body, said = backstab(longest)
+    assert body == f"{head}/equipslot 16 {'x' * longest}\n{tail}", body
+    assert any("left Pick Pocket out" in m for m in said) == warned
+body, said = backstab(longest + 1)
+assert body == f"{FULL}/ws dagger\n{TAIL}" and "out of combat only" in said[0]
+g.state.names[DAGGER] = "Edward's Knife"
+g.WeaponSwapDB.pickPocket = g.WeaponSwapDB.startAttack = None
 
 # In hand mode, the limit depends on the actual UTF-8 item name.
 run("prepare for byte-limit test", {}, {16: DAGGER, 17: SWORD})

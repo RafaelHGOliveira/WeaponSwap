@@ -91,10 +91,10 @@ cooldown, and the next press hits.
 
 With "Pick Pocket before Ambush and Garrote" ticked, WS Ambush and WS Garrote cast Pick
 Pocket and then the opener on the same press: Pick Pocket has no global cooldown. WS
-Backstab does the same in stealth, where it casts Ambush. The
-opener still needs you behind the target; Pick Pocket does not, so from the front only
-Pick Pocket goes off. On a target already robbed or not humanoid, Pick Pocket shows an
-error and the opener goes off anyway. Turn on Auto Loot.
+Backstab does the same in stealth, where it casts Ambush. The opener still needs you behind
+the target; Pick Pocket does not, so from the front only Pick Pocket goes off. On a target
+already robbed or not humanoid, Pick Pocket shows an error; whether the opener still goes
+off on that press is not confirmed in game. Turn on Auto Loot.
 
 With "/startattack in the strike macros" ticked, WS Backstab, WS Sinister, WS Hemorrhage
 and WS Ghostly start auto attack before the strike, so auto attack starts even when the
