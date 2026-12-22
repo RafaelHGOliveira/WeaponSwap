@@ -167,7 +167,9 @@ assert hand["WS Sword"] == "/equipslot 16 Vileblood Scimitar of the 100% Monkey"
 assert hand["WS Garrote"] == "#showtooltip Garrote\n/cast [nocombat] Pick Pocket\n/cast Garrote\n/equipslot 16 Vileblood Scimitar of the 100% Monkey"
 assert hand["WS Sinister"].endswith("/equipslot 16 Vileblood Scimitar of the 100% Monkey")
 assert "/startattack\n/cast Sinister Strike" in hand["WS Sinister"]
-assert "/equipslot 16 Edward's Knife\n/startattack [nostealth]\n/cast [stealth] Ambush; Backstab" in hand["WS Backstab"]
+# Pick Pocket only in stealth, and the icon stays the strike's.
+assert hand["WS Backstab"] == ("#showtooltip [stealth] Ambush; Backstab\n/equipslot 16 Edward's Knife\n/startattack [nostealth]\n"
+                               "/cast [stealth,nocombat] Pick Pocket\n/cast [stealth] Ambush; Backstab")
 assert hand["WS Ghostly"].startswith("#showtooltip\n/startattack [nostealth]\n/cast [stealth] Ambush\n/castsequence")
 assert "/startattack" not in hand["WS Slice"]
 assert "/startattack" not in bag_sword["WS Backstab"]
@@ -228,7 +230,7 @@ assert "/ws dagger" in none["WS Ambush"]
 # Defaults are the 1.3.1 bodies: the new options are off until ticked.
 assert bag_sword["WS Backstab"] == "#showtooltip\n/equipslot [noequipped:Daggers] 16 0 7\n/cast [stealth] Ambush; Backstab"
 assert bag_sword["WS Ghostly"] == "#showtooltip\n/cast [stealth] Ambush\n/castsequence [nostealth] reset=7 Ghostly Strike, Ambush\n/equipslot [noequipped:Daggers] 16 0 7"
-assert hand["WS Backstab"] == "#showtooltip\n/equipslot 16 Edward's Knife\n/startattack [nostealth]\n/cast [stealth] Ambush; Backstab"
+hand_plain = "#showtooltip\n/equipslot 16 Edward's Knife\n/startattack [nostealth]\n/cast [stealth] Ambush; Backstab"
 assert none["WS Backstab"] == "#showtooltip\n/ws dagger\n/cast [stealth] Ambush; Backstab"
 
 # ghostlyAlone: the 1553d96 body, Ghostly Strike alone and the sword back.
@@ -236,7 +238,7 @@ gh = run("ghostlyAlone, bag mode", {"0 7": DAGGER}, {16: SWORD, 17: SWORD}, opts
 assert gh["WS Ghostly"] == "#showtooltip Ghostly Strike\n/startattack\n/cast Ghostly Strike\n/equipslot [equipped:Daggers] 16 0 7"
 ghh = run("ghostlyAlone, hand mode", {}, {16: SWORD, 17: DAGGER}, opts=("ghostlyAlone", "startAttack"))
 assert ghh["WS Ghostly"] == "#showtooltip Ghostly Strike\n/startattack\n/cast Ghostly Strike\n/equipslot 16 Vileblood Scimitar of the 100% Monkey"
-assert ghh["WS Backstab"] == hand["WS Backstab"], "ghostlyAlone leaves WS Backstab alone"
+assert ghh["WS Backstab"] == hand_plain,"ghostlyAlone leaves WS Backstab alone"
 
 # ghostlyGarrote: Ghostly Strike then Garrote, no swap, the same body in every weapon setup.
 GG = "#showtooltip\n/castsequence reset=7 Ghostly Strike, Garrote"
@@ -286,7 +288,8 @@ ru = run("localized spell names", {"0 7": DAGGER}, {16: SWORD},
          opts=("pickPocket", "riposte", "startAttack", "hemoDagger"))
 assert ru["WS Ambush"].endswith("/cast [nocombat] Обшаривание карманов\n/cast Внезапный удар")
 assert ru["WS Garrote"].startswith("#showtooltip Гаррота\n/cast [nocombat] Обшаривание карманов\n/cast Гаррота\n")
-assert ru["WS Backstab"].endswith("/startattack [nostealth]\n/cast [stealth] Внезапный удар; Удар в спину")
+assert ru["WS Backstab"].endswith("/startattack [nostealth]\n/cast [stealth,nocombat] Обшаривание карманов\n/cast [stealth] Внезапный удар; Удар в спину")
+assert ru["WS Backstab"].startswith("#showtooltip\n"), "the strike's names twice do not fit in 255 bytes"
 assert ru["WS Sinister"].startswith("#showtooltip Коварный удар\n/startattack\n/cast Ответный удар\n/cast Коварный удар\n")
 assert ru["WS Hemorrhage"].endswith("/startattack\n/cast Ответный удар\n/cast Кровоизлияние")
 assert ru["WS Slice"].startswith("#showtooltip Мясорубка\n/cast Мясорубка\n")

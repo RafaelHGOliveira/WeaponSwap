@@ -145,7 +145,9 @@ local MACROS = {
   -- A failed "/cast Ambush" out of stealth stops the macro on Forever (Rafael, 2026-11-18:
   -- "must be in stealth", no Backstab), so the stealth check is a conditional, not a fallthrough.
   -- Its /startattack is [nostealth]: in stealth an auto attack swing would break it before Ambush.
-  { name = "WS Backstab", body = "#showtooltip\n{swap}\n/cast [stealth] {8676}; {53}", fallback = "dagger", startAttack = "[nostealth]" },
+  -- Its Pick Pocket (asked by a CurseForge user, 2026-12-21) is [stealth] for the same reason: a
+  -- failed one would stop the macro before Backstab.
+  { name = "WS Backstab", body = "#showtooltip\n{swap}\n/cast [stealth] {8676}; {53}", fallback = "dagger", startAttack = "[nostealth]", pickPocket = "[stealth,nocombat]" },
   { name = "WS Ambush", body = "#showtooltip {8676}\n{swap}\n/cast {8676}", fallback = "dagger", pickPocket = true },
   -- Garrote needs no dagger (kb spell 703: stealthed and behind, damage from Attack Power), so
   -- it goes first and the sword comes back on the same press, like WS Sinister (Rafael, 2026-11-29).
@@ -270,8 +272,13 @@ local function macroBody(m, slot, names)
     if WeaponSwapDB[alt.key] then m = alt break end
   end
   local body, startAttack = m.body, m.startAttack
+  local namedTooltip
   if m.pickPocket and WeaponSwapDB.pickPocket then
-    body = body:gsub("\n/cast ", "\n/cast [nocombat] {921}\n/cast ", 1)
+    local cond = m.pickPocket == true and "[nocombat]" or m.pickPocket
+    -- A bare #showtooltip shows the first /cast, which would now be Pick Pocket: name the strike.
+    local named, count = body:gsub("^#showtooltip(\n.-\n/cast )([^\n]+)", "#showtooltip %2%1%2")
+    body, namedTooltip = named, count > 0
+    body = body:gsub("\n/cast ", "\n/cast " .. cond .. " {921}\n/cast ", 1)
   end
   if m.riposte and WeaponSwapDB.riposte then
     body = body:gsub("\n/cast ", "\n/cast {14251}\n/cast ", 1)
@@ -310,6 +317,11 @@ local function macroBody(m, slot, names)
   local text, reason = fill(swap)
   if not text then return nil, reason end
   -- Lua string lengths count bytes. Never let the game truncate an equip or cast line.
+  if #text > MAX_MACRO_BYTES and namedTooltip then
+    -- Russian: the strike's names twice do not fit. In stealth the icon is Pick Pocket's then.
+    body = body:gsub("^#showtooltip[^\n]*", "#showtooltip")
+    text = fill(swap)
+  end
   if #text > MAX_MACRO_BYTES and byName then
     -- A long item name (two bytes a letter in Cyrillic): swap through /ws, out of combat only.
     -- Leaving the old macro would keep a bag slot that may hold another weapon by now.
