@@ -233,6 +233,12 @@ assert bag_sword["WS Ghostly"] == "#showtooltip\n/cast [stealth] Ambush\n/castse
 hand_plain = "#showtooltip\n/equipslot 16 Edward's Knife\n/startattack [nostealth]\n/cast [stealth] Ambush; Backstab"
 assert none["WS Backstab"] == "#showtooltip\n/ws dagger\n/cast [stealth] Ambush; Backstab"
 
+# pickPocket changes the three opener macros and no other.
+pp = run("pickPocket, bag mode", {"0 7": DAGGER}, {16: SWORD, 17: SWORD}, opts=("pickPocket",))
+assert pp["WS Backstab"] == ("#showtooltip [stealth] Ambush; Backstab\n/equipslot [noequipped:Daggers] 16 0 7\n"
+                             "/cast [stealth,nocombat] Pick Pocket\n/cast [stealth] Ambush; Backstab")
+assert {n for n in pp if pp[n] != bag_sword[n]} == {"WS Backstab", "WS Ambush", "WS Garrote"}
+
 # ghostlyAlone: the 1553d96 body, Ghostly Strike alone and the sword back.
 gh = run("ghostlyAlone, bag mode", {"0 7": DAGGER}, {16: SWORD, 17: SWORD}, opts=("ghostlyAlone", "startAttack"))
 assert gh["WS Ghostly"] == "#showtooltip Ghostly Strike\n/startattack\n/cast Ghostly Strike\n/equipslot [equipped:Daggers] 16 0 7"
