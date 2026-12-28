@@ -205,6 +205,9 @@ Putting the off-hand dagger in the main hand swaps the two hands: the sword goes
 off hand. WS Sinister and WS Sword equip the sword by name the same way, which swaps
 them back. The automatic swaps and the window's left-click swap the hands too.
 
+A weapon with a random suffix is written with it, for example
+`/equipslot 16 Raider Shortsword of Stamina` (not confirmed in game yet that this swaps it).
+
 ### A second dagger in the off hand
 
 `[equipped:Daggers]` looks at both hands, so with a dagger that stays in the off hand it is

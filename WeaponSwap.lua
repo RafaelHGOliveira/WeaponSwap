@@ -223,7 +223,16 @@ local function handNames()
   if not d or not s or findInBags(d) or findInBags(s) then return end
   local mh, oh = GetInventoryItemID("player", 16), GetInventoryItemID("player", 17)
   if not ((mh == d and oh == s) or (mh == s and oh == d)) then return end
-  local dagger, sword = GetItemInfo(d), GetItemInfo(s)
+  -- GetItemInfo(id) drops a random suffix, and the macro then did not find the "Raider Shortsword
+  -- of Stamina" (CurseForge comment, 2026-12-28), so the name comes from the worn item's link. That
+  -- /equipslot takes the name with the suffix is not confirmed in game.
+  local function wornName(id)
+    GetItemInfo(id) -- asks the server for an item not loaded yet; GET_ITEM_INFO_RECEIVED follows
+    local link = GetInventoryItemLink("player", mh == id and 16 or 17)
+    local name = link and link:match("%[(.-)%]")
+    return name ~= "" and name or nil
+  end
+  local dagger, sword = wornName(d), wornName(s)
   if dagger and sword then return { dagger = dagger, sword = sword } end
 end
 

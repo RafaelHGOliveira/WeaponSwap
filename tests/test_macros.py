@@ -40,7 +40,12 @@ function InCombatLockdown() return state.combat end
 function IsStealthed() return state.stealth end
 function CursorHasItem() return false end
 function ClearCursor() end
-function GetInventoryItemLink() return nil end
+-- The link names the copy worn, random suffix included; GetItemInfo(id) only knows the base item.
+function GetInventoryItemLink(_, slot)
+  local id = state.inv[slot]
+  local name = id and (state.names[id] or "")
+  return id and "|cff1eff00|Hitem:" .. id .. "::::::::17:1490|h[" .. name .. (state.suffix and state.suffix[id] or "") .. "]|h|r"
+end
 function GetInventoryItemID(_, slot) return state.inv[slot] end
 function PickupInventoryItem(slot) tinsert(state.picked, "inv " .. slot) end
 function UnitIsDeadOrGhost() return false end
@@ -182,6 +187,15 @@ assert not any("equipped:Daggers" in b for b in hand.values())
 
 hand2 = run("hand mode after a swap: dagger MH, sword OH (same bodies)", {}, {16: DAGGER, 17: SWORD}, opts=("pickPocket", "startAttack"))
 assert hand2 == hand
+
+# Random suffixes ("Raider Shortsword of Stamina", CurseForge comment, 2026-12-28): the whole name,
+# whichever hand each weapon is in.
+g.state.suffix = lua.table_from({DAGGER: " of Agility", SWORD: " of Stamina"})
+for inv in ({16: SWORD, 17: DAGGER}, {16: DAGGER, 17: SWORD}):
+    suffixed = run(f"hand mode, random suffixes, {inv}", {}, inv)
+    assert suffixed["WS Sword"] == "/equipslot 16 Vileblood Scimitar of the 100% Monkey of Stamina"
+    assert "\n/equipslot 16 Edward's Knife of Agility\n" in suffixed["WS Ambush"]
+g.state.suffix = None
 
 noname = run("hand mode, names not loaded: /ws fallback", {}, {16: SWORD, 17: DAGGER}, names=False)
 assert "/ws dagger" in noname["WS Ambush"] and "/ws sword" in noname["WS Sword"]
