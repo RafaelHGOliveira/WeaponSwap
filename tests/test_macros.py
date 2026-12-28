@@ -43,8 +43,9 @@ function ClearCursor() end
 -- The link names the copy worn, random suffix included; GetItemInfo(id) only knows the base item.
 function GetInventoryItemLink(_, slot)
   local id = state.inv[slot]
-  local name = id and (state.names[id] or "")
-  return id and "|cff1eff00|Hitem:" .. id .. "::::::::17:1490|h[" .. name .. (state.suffix and state.suffix[id] or "") .. "]|h|r"
+  if not id then return end
+  local name = state.names[id] and state.names[id] .. (state.suffix and state.suffix[id] or "") or ""
+  return "|cnIQ2:|Hitem:" .. id .. "::::::::17:1490|h[" .. name .. "]|h|r"
 end
 function GetInventoryItemID(_, slot) return state.inv[slot] end
 function PickupInventoryItem(slot) tinsert(state.picked, "inv " .. slot) end
