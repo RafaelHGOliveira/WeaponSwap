@@ -1,4 +1,4 @@
-<p align="center"><img src="https://raw.githubusercontent.com/RafaelHGOliveira/WeaponSwap/main/Media/logo-256.png" width="256" height="256" alt="Rogue WeaponSwap"></p>
+<p align="center"><img src="https://raw.githubusercontent.com/Rafaelh9siX/WeaponSwap/main/Media/logo-256.png" width="256" height="256" alt="Rogue WeaponSwap"></p>
 
 *Dagger for the opener, sword for the rest of the fight.*
 
@@ -45,7 +45,7 @@ Backstab and Ambush need the dagger before they can hit. If the sword is in, the
 
 ## Works with Rogue Poison
 
-[Rogue Poison](https://github.com/RafaelHGOliveira/RoguePoison) is a companion addon. When a weapon has no poison, it shows a bar at the top of the screen with the poisons in your bags, and a click coats that weapon. It reads the dagger and sword saved in WeaponSwap, so it also watches the one waiting in your bags: poison it there and it comes out poisoned at the next swap. Each addon works without the other.
+[Rogue Poison](https://github.com/Rafaelh9siX/RoguePoison) is a companion addon. When a weapon has no poison, it shows a bar at the top of the screen with the poisons in your bags, and a click coats that weapon. It reads the dagger and sword saved in WeaponSwap, so it also watches the one waiting in your bags: poison it there and it comes out poisoned at the next swap. Each addon works without the other.
 
 ## Slash commands
 
@@ -71,7 +71,7 @@ WoW Forever (1.60.1). Other Classic clients are untested.
 
 ## Feedback and source
 
-Bug reports, ideas and source code: [github.com/RafaelHGOliveira/WeaponSwap](https://github.com/RafaelHGOliveira/WeaponSwap). MIT license.
+Bug reports, ideas and source code: [github.com/Rafaelh9siX/WeaponSwap](https://github.com/Rafaelh9siX/WeaponSwap). MIT license.
 
 ## Support
 
